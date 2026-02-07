@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Setup virtual environment for test-case-from-codebase skill scripts.
+# Setup virtual environment for codebase-to-e2e-test-cases skill scripts.
 # Supports macOS and Linux. For Windows, see SKILL.md Phase 1 instructions.
 set -euo pipefail
 

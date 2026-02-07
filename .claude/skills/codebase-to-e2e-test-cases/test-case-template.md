@@ -13,7 +13,6 @@ All test cases follow the **AAA pattern**: Arrange (preconditions/setup), Act (u
 id: TC-{MODULE}-{NNN} # Unique ID: TC-AUTH-001, TC-CHECKOUT-015
 title: "{Brief descriptive title}" # Max 120 chars, describes user behavior
 suite: "{module-name}" # Logical grouping: authentication, checkout, profile
-type: e2e # Default for E2E test cases
 priority: "{priority}" # P0 (critical) | P1 (high) | P2 (medium) | P3 (low)
 
 # === RECOMMENDED FIELDS ===
@@ -114,7 +113,6 @@ Focus on the end-to-end business scenario, not implementation details.]
 id: TC-{MODULE}-{NNN}
 title: "{title}"
 suite: "{suite}"
-type: e2e
 priority: "{priority}"
 tags: [{tags}]
 preconditions:
@@ -166,7 +164,6 @@ impact_level: medium
 id: TC-AUTH-001
 title: User can log in with valid credentials and access dashboard
 suite: authentication
-type: e2e
 priority: P0
 tags: [smoke, critical-path, happy-path]
 preconditions:
@@ -284,7 +281,6 @@ with proper session establishment. This is a P0 critical user path.
 id: TC-CHECKOUT-001
 title: User can complete checkout with credit card and receive order confirmation
 suite: checkout
-type: e2e
 priority: P0
 tags: [smoke, critical-path, payment, happy-path]
 preconditions:

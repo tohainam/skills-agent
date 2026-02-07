@@ -1,4 +1,4 @@
-# Test Case From Codebase
+# Codebase to E2E Test Cases
 
 Generate structured E2E test case documentation from source code, with 3-level change detection for ongoing maintenance.
 
@@ -23,14 +23,14 @@ Generate structured E2E test case documentation from source code, with 3-level c
 **macOS / Linux:**
 
 ```bash
-cd .claude/skills/test-case-from-codebase
+cd .claude/skills/codebase-to-e2e-test-cases
 bash setup_env.sh
 ```
 
 **Windows:**
 
 ```cmd
-cd .claude\skills\test-case-from-codebase
+cd .claude\skills\codebase-to-e2e-test-cases
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
@@ -56,7 +56,7 @@ SETUP → ANALYZE → CLASSIFY → PRIORITIZE → GENERATE → REVIEW → GENERA
 
 | Platform                   | How to Start                                                                   |
 | -------------------------- | ------------------------------------------------------------------------------ |
-| **Claude Code**            | The skill loads automatically. Or invoke: `/test-case-from-codebase`           |
+| **Claude Code**            | The skill loads automatically. Or invoke: `/codebase-to-e2e-test-cases`           |
 | **OpenAI Codex / ChatGPT** | Provide SKILL.md as context, then ask to generate test cases for your codebase |
 | **Google Gemini**          | Share SKILL.md and source code, then follow the 8-phase workflow               |
 | **GitHub Copilot**         | Reference SKILL.md in your prompt context                                      |
@@ -84,7 +84,6 @@ Each test case is a Markdown file with YAML frontmatter:
 id: TC-CHECKOUT-001
 title: Complete checkout with credit card payment
 suite: checkout
-type: e2e
 priority: P0
 tags: [smoke, critical-path]
 preconditions:
@@ -262,7 +261,7 @@ Level 3 (Behavioral): compare function signature + body hash → classify severi
 ## File Structure
 
 ```
-.claude/skills/test-case-from-codebase/
+.claude/skills/codebase-to-e2e-test-cases/
   SKILL.md                  # Main skill instructions (8-phase workflow)
   README.md                 # This file
   maintenance-guide.md      # Detailed maintenance workflow + algorithms

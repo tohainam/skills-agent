@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TestCase Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <svg class="topbar-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
+        <rect x="9" y="3" width="6" height="4" rx="1"/>
+        <path d="M9 14l2 2 4-4"/>
+      </svg>
+      <h1 class="topbar-title">TestCase Hub</h1>
+    </div>
+    <div class="topbar-center">
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+        </svg>
+        <input type="text" id="globalSearch" placeholder="Search test cases..." autocomplete="off">
+        <kbd class="search-kbd">/</kbd>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="topbar-btn" id="btnDashboard" title="Dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 20V10M12 20V4M6 20v-6"/>
+        </svg>
+      </button>
+      <button class="topbar-btn" id="btnTheme" title="Toggle Theme">
+        <!-- Sun icon (shown in dark mode) -->
+        <svg class="theme-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="5"/>
+          <line x1="12" y1="1" x2="12" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="23"/>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+          <line x1="1" y1="12" x2="3" y2="12"/>
+          <line x1="21" y1="12" x2="23" y2="12"/>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
+        <!-- Moon icon (shown in light mode) -->
+        <svg class="theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+        </svg>
+      </button>
+      <button class="topbar-btn" id="btnRefresh" title="Refresh">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Layout -->
+  <div class="main-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-label">MODULES</span>
+        <span class="sidebar-count" id="sidebarCount">0</span>
+      </div>
+      <div class="sidebar-filters">
+        <select id="filterPriority" class="filter-select">
+          <option value="">All Priority</option>
+          <option value="P0">P0 - Critical</option>
+          <option value="P1">P1 - High</option>
+          <option value="P2">P2 - Medium</option>
+          <option value="P3">P3 - Low</option>
+        </select>
+        <select id="sortOrder" class="filter-select">
+          <option value="default">Sort: Default</option>
+          <option value="name-asc">Name A-Z</option>
+          <option value="priority">Priority</option>
+          <option value="module">Module</option>
+        </select>
+      </div>
+      <div class="sidebar-tree" id="sidebarTree">
+        <!-- Populated by JS -->
+      </div>
+    </aside>
+
+    <!-- Resize Handle -->
+    <div class="resize-handle" id="resizeHandle"></div>
+
+    <!-- Content Area -->
+    <main class="content" id="content">
+      <!-- Empty State -->
+      <div class="empty-state" id="emptyState">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
+          <rect x="9" y="3" width="6" height="4" rx="1"/>
+        </svg>
+        <h2>Select a test case</h2>
+        <p>Choose a test case from the sidebar to view and edit its details.</p>
+      </div>
+
+      <!-- Dashboard View -->
+      <div class="dashboard-view hidden" id="dashboardView">
+        <!-- Populated by stats.js -->
+      </div>
+
+      <!-- Detail View -->
+      <div class="detail-view hidden" id="detailView">
+        <div class="detail-header">
+          <div class="detail-id-row">
+            <span class="detail-id" id="detailId"></span>
+            <button class="copy-id-btn" id="btnCopyId" title="Copy ID">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2"/>
+                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+              </svg>
+            </button>
+            <span class="detail-badge priority-badge" id="detailPriority"></span>
+          </div>
+          <h2 class="detail-title" id="detailTitle"></h2>
+          <div class="detail-meta">
+            <span class="meta-item" id="detailModule"></span>
+            <span class="meta-item" id="detailFile"></span>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="detail-tabs">
+          <button class="tab-btn active" data-tab="metadata">Metadata</button>
+          <button class="tab-btn" data-tab="content">Content</button>
+          <button class="tab-btn" data-tab="raw">Raw</button>
+        </div>
+
+        <!-- Tab: Metadata -->
+        <div class="tab-panel active" id="tabMetadata">
+          <form id="metadataForm" class="metadata-form">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="editTitle">Title</label>
+                <input type="text" id="editTitle" maxlength="120">
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="editPriority">Priority</label>
+                  <select id="editPriority">
+                    <option value="P0">P0 - Critical</option>
+                    <option value="P1">P1 - High</option>
+                    <option value="P2">P2 - Medium</option>
+                    <option value="P3">P3 - Low</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="editSeverity">Severity</label>
+                  <select id="editSeverity">
+                    <option value="">— None —</option>
+                    <option value="critical">Critical</option>
+                    <option value="major">Major</option>
+                    <option value="moderate">Moderate</option>
+                    <option value="minor">Minor</option>
+                    <option value="cosmetic">Cosmetic</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="editAutomation">Automation Status</label>
+                  <select id="editAutomation">
+                    <option value="manual">Manual</option>
+                    <option value="automated">Automated</option>
+                    <option value="to_be_automated">To Be Automated</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="editEstimated">Estimated Time</label>
+                  <input type="text" id="editEstimated" placeholder="e.g. 5 min">
+                </div>
+                <div class="form-group">
+                  <label for="editVersion">Version</label>
+                  <input type="text" id="editVersion" placeholder="e.g. 1.0">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Tags</label>
+                <div class="tags-editor" id="tagsEditor">
+                  <div class="tags-list" id="tagsList"></div>
+                  <input type="text" id="tagInput" placeholder="Add tag..." class="tag-input">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Preconditions</label>
+                <div class="list-editor" id="preconditionsEditor">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Postconditions</label>
+                <div class="list-editor" id="postconditionsEditor">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Source Files</label>
+                <div class="source-files-list" id="sourceFilesList">
+                  <!-- Read-only, populated by JS -->
+                </div>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="button" class="btn btn-secondary" id="btnResetMeta">Reset</button>
+              <button type="submit" class="btn btn-primary" id="btnSaveMeta">Save Changes</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Tab: Content -->
+        <div class="tab-panel" id="tabContent">
+          <div class="content-sections">
+            <div class="content-section">
+              <h3 class="section-title">Description</h3>
+              <textarea id="editDescription" class="section-textarea" rows="4"></textarea>
+            </div>
+
+            <div class="content-section">
+              <h3 class="section-title">Arrange (Preconditions & Test Data)
+                <span class="section-tag readonly">Read-only</span>
+              </h3>
+              <div class="section-preview" id="previewArrange"></div>
+            </div>
+
+            <div class="content-section">
+              <h3 class="section-title">Act (Test Steps)
+                <span class="section-tag readonly">Read-only</span>
+              </h3>
+              <div class="section-preview" id="previewAct"></div>
+            </div>
+
+            <div class="content-section">
+              <h3 class="section-title">Assert (Expected Results)</h3>
+              <textarea id="editAssert" class="section-textarea" rows="10"></textarea>
+            </div>
+
+            <div class="content-section">
+              <h3 class="section-title">Notes</h3>
+              <textarea id="editNotes" class="section-textarea" rows="4"></textarea>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="btnResetContent">Reset</button>
+            <button type="button" class="btn btn-primary" id="btnSaveContent">Save Changes</button>
+          </div>
+        </div>
+
+        <!-- Tab: Raw -->
+        <div class="tab-panel" id="tabRaw">
+          <pre class="raw-preview" id="rawPreview"></pre>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast">
+    <span class="toast-message" id="toastMessage"></span>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/sidebar.js"></script>
+  <script src="/js/detail.js"></script>
+  <script src="/js/stats.js"></script>
+  <script src="/js/search.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

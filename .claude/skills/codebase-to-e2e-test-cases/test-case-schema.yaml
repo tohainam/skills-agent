@@ -16,7 +16,6 @@ required:
   - id
   - title
   - suite
-  - type
   - priority
 
 properties:
@@ -44,18 +43,6 @@ properties:
       - "payments"
       - "users"
       - "checkout"
-
-  type:
-    type: string
-    enum:
-      - unit
-      - integration
-      - e2e
-      - api
-      - ui
-      - performance
-      - security
-    description: "Type of test"
 
   priority:
     type: string
@@ -204,14 +191,12 @@ additionalProperties: false
 #   id: TC-AUTH-001
 #   title: Verify successful login with valid credentials
 #   suite: authentication
-#   type: integration
 #   priority: P0
 #
 # Valid full:
 #   id: TC-PAY-003
 #   title: Process refund for canceled order within 30 days
 #   suite: payments
-#   type: api
 #   priority: P1
 #   severity: major
 #   tags: [regression, refund]
@@ -243,5 +228,4 @@ additionalProperties: false
 # Invalid (will fail validation):
 #   id: AUTH-001          # Missing TC- prefix
 #   title: "Test login"   # Too short (< 10 chars)
-#   type: "functional"    # Not in enum
 #   priority: "High"      # Must be P0-P3

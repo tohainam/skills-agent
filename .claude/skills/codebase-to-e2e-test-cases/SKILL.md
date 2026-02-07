@@ -1,9 +1,9 @@
 ---
-name: test-case-from-codebase
+name: codebase-to-e2e-test-cases
 description: "Use after completing a feature, fixing a bug, or merging a PR to generate or update E2E test case documentation. Use when codebase has no structured test specifications, test cases are stale after code changes, or need git-based impact analysis on existing test cases. Use when asked to create QA test plans, build test suites, analyze testable behaviors, or establish requirements-to-test traceability. Output format: Markdown + YAML frontmatter with AAA pattern."
 ---
 
-# Test Case From Codebase
+# Codebase to E2E Test Cases
 
 ## Overview
 
@@ -132,7 +132,7 @@ sudo dnf install python3 python3-pip
 
 ```bash
 # Navigate to skill directory
-cd /path/to/.claude/skills/test-case-from-codebase
+cd /path/to/.claude/skills/codebase-to-e2e-test-cases
 
 # Run setup script
 bash setup_env.sh
@@ -148,7 +148,7 @@ This script:
 
 ```cmd
 # Navigate to skill directory
-cd C:\path\to\.claude\skills\test-case-from-codebase
+cd C:\path\to\.claude\skills\codebase-to-e2e-test-cases
 
 # Create virtual environment
 python -m venv .venv
@@ -299,7 +299,6 @@ See `test-case-template.md` in this directory for the full template.
 id: TC-CHECKOUT-001
 title: Complete checkout with credit card payment
 suite: checkout
-type: e2e
 priority: P0
 tags: [smoke, critical-path, happy-path]
 preconditions:
@@ -460,7 +459,7 @@ test-cases/
 
 - [ ] ID follows `TC-{MODULE}-{NNN}` format
 - [ ] Title describes the user journey
-- [ ] All required YAML fields present (id, title, suite, type, priority)
+- [ ] All required YAML fields present (id, title, suite, priority)
 - [ ] AAA pattern is used (Arrange, Act, Assert sections)
 - [ ] Steps are user actions (not function calls)
 - [ ] Expected results are user-visible outcomes
@@ -471,7 +470,6 @@ test-cases/
 - [ ] `dependencies` listed for transitive detection (if applicable)
 - [ ] Priority is assigned (P0-P3)
 - [ ] Tags are relevant
-- [ ] Type is `e2e`
 
 **Create traceability file:**
 
@@ -701,7 +699,6 @@ This format is:
 id: TC-MODULE-NNN
 title: "{User journey description}"
 suite: "{module}"
-type: e2e
 priority: P0|P1|P2|P3
 tags: [smoke, regression, happy-path]
 preconditions:
@@ -830,7 +827,7 @@ You are a QA engineer. Follow the instructions in SKILL.md to generate E2E test 
 
 ```
 Read the test cases in test-cases/ directory.
-Each .md file contains an E2E test case with YAML frontmatter (id, title, suite, type, priority).
+Each .md file contains an E2E test case with YAML frontmatter (id, title, suite, priority).
 The test case body uses the AAA pattern (Arrange-Act-Assert).
 Generate executable test code that implements each test case.
 Follow the steps exactly as documented.
@@ -882,5 +879,4 @@ Last updated: 2026-02-07
 - Test case tests internal implementation details
 - Duplicate test cases covering same user journey
 - Test data references "use any value"
-- Type is not `e2e`
 - Python environment not setup (scripts will fail)
