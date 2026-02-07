@@ -1,6 +1,6 @@
 ---
 name: atlassian-wiki-syntax
-description: PROACTIVE — Use when creating, editing, or generating Confluence page content via wiki markup or storage format (XHTML). Use when working with Confluence REST API to create/update pages. Use when converting markdown/HTML to Confluence format. Use when building macros (info, code, panel, status, expand, toc). Use when encountering ac:structured-macro, ri:page, ac:link, ac:image, or other Confluence XML elements. Use when asked to write Confluence wiki content, format documentation for Confluence, or automate Confluence page generation.
+description: "Use when creating, editing, or generating Confluence page content via wiki markup or storage format (XHTML). Use when working with Confluence REST API to create/update pages. Use when converting markdown/HTML to Confluence format. Use when building macros (info, code, panel, status, expand, toc). Use when encountering ac:structured-macro, ri:page, ac:link, ac:image, or other Confluence XML elements. Use when asked to write Confluence wiki content, format documentation for Confluence, or automate Confluence page generation."
 ---
 
 # Confluence Wiki Syntax

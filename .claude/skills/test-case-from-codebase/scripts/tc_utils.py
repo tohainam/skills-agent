@@ -1,22 +1,19 @@
 """Shared utilities for test case change detection toolchain.
 
-Provides YAML I/O (PyYAML if available, fallback custom writer),
-hashing, frontmatter parsing, import resolution, and language-specific
-regex patterns for function/import extraction.
+Provides YAML I/O (via PyYAML), hashing, frontmatter parsing,
+import resolution, and language-specific regex patterns for
+function/import extraction.
+
+Requires: PyYAML >= 6.0 (install via: pip install -r requirements.txt)
 """
 
 import hashlib
 import os
 import re
 
-# --- YAML I/O (PyYAML preferred, fallback custom) ---
+import yaml
 
-try:
-    import yaml
-
-    _HAS_PYYAML = True
-except ImportError:
-    _HAS_PYYAML = False
+# --- YAML I/O ---
 
 
 def load_yaml(path):
@@ -24,10 +21,7 @@ def load_yaml(path):
     if not os.path.isfile(path):
         return None
     with open(path, "r", encoding="utf-8") as f:
-        text = f.read()
-    if _HAS_PYYAML:
-        return yaml.safe_load(text)
-    return _simple_yaml_parse(text)
+        return yaml.safe_load(f.read())
 
 
 def write_yaml(path, data):
@@ -38,167 +32,8 @@ def write_yaml(path, data):
 
 
 def dump_yaml_string(data):
-    """Serialize data to a YAML string. Public API for YAML output."""
-    if _HAS_PYYAML:
-        return yaml.dump(data, default_flow_style=False, sort_keys=False, allow_unicode=True)
-    return _simple_yaml_dump(data)
-
-
-# --- Simple YAML fallback (covers subset needed by this toolchain) ---
-
-
-def _simple_yaml_parse(text):
-    """Minimal YAML parser — handles flat dicts, lists, nested dicts (1-2 levels).
-
-    NOT a full YAML parser. Sufficient for _dependency-graph.yaml and
-    _fingerprints.yaml produced by this toolchain.
-    Only called when PyYAML is not available.
-    """
-    result = {}
-    current_key = None
-    current_sub = None
-    # Track keys initialized as {} that might need to become None
-    # if no children are added (matching PyYAML behavior).
-    pending_empty_key = None
-    lines = text.split("\n")
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        stripped = line.strip()
-        i += 1
-
-        if not stripped or stripped.startswith("#"):
-            continue
-
-        indent = len(line) - len(line.lstrip())
-
-        if indent == 0 and ":" in stripped:
-            # Finalize previous pending empty key
-            if pending_empty_key and isinstance(result.get(pending_empty_key), dict) and not result[pending_empty_key]:
-                result[pending_empty_key] = None
-            key, _, val = stripped.partition(":")
-            key = key.strip()
-            val = val.strip()
-            if val:
-                result[key] = _parse_yaml_value(val)
-                current_key = None
-                current_sub = None
-                pending_empty_key = None
-            else:
-                result[key] = {}
-                current_key = key
-                current_sub = None
-                pending_empty_key = key
-        elif indent > 0 and current_key is not None:
-            # Children found — this key is not empty
-            pending_empty_key = None
-            if stripped.startswith("- "):
-                item = stripped[2:].strip()
-                container = result[current_key]
-                if current_sub and isinstance(container, dict) and current_sub in container:
-                    target = container[current_sub]
-                    if isinstance(target, list):
-                        target.append(_parse_yaml_value(item))
-                    else:
-                        container[current_sub] = _parse_yaml_value(item)
-                else:
-                    if isinstance(container, dict) and not current_sub:
-                        result[current_key] = [_parse_yaml_value(item)]
-                    elif isinstance(container, list):
-                        container.append(_parse_yaml_value(item))
-            elif ":" in stripped:
-                key2, _, val2 = stripped.partition(":")
-                key2 = key2.strip()
-                val2 = val2.strip()
-                container = result[current_key]
-                if isinstance(container, dict):
-                    if val2:
-                        container[key2] = _parse_yaml_value(val2)
-                        current_sub = None
-                    else:
-                        container[key2] = {}
-                        current_sub = key2
-
-    # Finalize last pending empty key
-    if pending_empty_key and isinstance(result.get(pending_empty_key), dict) and not result[pending_empty_key]:
-        result[pending_empty_key] = None
-
-    return result
-
-
-def _parse_yaml_value(val):
-    """Parse a simple YAML scalar value."""
-    if val.startswith('"') and val.endswith('"'):
-        return val[1:-1]
-    if val.startswith("'") and val.endswith("'"):
-        return val[1:-1]
-    if val.startswith("[") and val.endswith("]"):
-        inner = val[1:-1]
-        if not inner.strip():
-            return []
-        return [_parse_yaml_value(v.strip()) for v in inner.split(",")]
-    if val.lower() in ("true", "yes"):
-        return True
-    if val.lower() in ("false", "no"):
-        return False
-    if val.lower() in ("null", "~", ""):
-        return None
-    try:
-        return int(val)
-    except ValueError:
-        pass
-    try:
-        return float(val)
-    except ValueError:
-        pass
-    return val
-
-
-def _simple_yaml_dump(data, indent=0):
-    """Minimal YAML dumper — produces readable YAML for dicts, lists, scalars."""
-    lines = []
-    prefix = "  " * indent
-
-    if isinstance(data, dict):
-        for key, val in data.items():
-            if isinstance(val, dict):
-                lines.append(f"{prefix}{key}:")
-                lines.append(_simple_yaml_dump(val, indent + 1))
-            elif isinstance(val, list):
-                lines.append(f"{prefix}{key}:")
-                for item in val:
-                    if isinstance(item, dict):
-                        first = True
-                        for k2, v2 in item.items():
-                            if first:
-                                lines.append(f"{prefix}  - {k2}: {_yaml_scalar(v2)}")
-                                first = False
-                            else:
-                                lines.append(f"{prefix}    {k2}: {_yaml_scalar(v2)}")
-                    else:
-                        lines.append(f"{prefix}  - {_yaml_scalar(item)}")
-            else:
-                lines.append(f"{prefix}{key}: {_yaml_scalar(val)}")
-    elif isinstance(data, list):
-        for item in data:
-            lines.append(f"{prefix}- {_yaml_scalar(item)}")
-    else:
-        lines.append(f"{prefix}{_yaml_scalar(data)}")
-
-    return "\n".join(lines)
-
-
-def _yaml_scalar(val):
-    """Format a scalar value for YAML output."""
-    if val is None:
-        return "null"
-    if isinstance(val, bool):
-        return "true" if val else "false"
-    if isinstance(val, str):
-        if any(c in val for c in ":{}[],'\"&*?|->!%@`#") or val != val.strip():
-            return f'"{val}"'
-        return val
-    return str(val)
+    """Serialize data to a YAML string."""
+    return yaml.dump(data, default_flow_style=False, sort_keys=False, allow_unicode=True)
 
 
 # --- Frontmatter parsing ---
@@ -224,11 +59,7 @@ def parse_frontmatter(md_path):
     front_text = text[4:end].strip()
     body = text[end + 4:]
 
-    if _HAS_PYYAML:
-        meta = yaml.safe_load(front_text)
-    else:
-        meta = _simple_yaml_parse(front_text)
-
+    meta = yaml.safe_load(front_text)
     return meta, body
 
 

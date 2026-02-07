@@ -1,6 +1,6 @@
 ---
 name: atlassian-jira-syntax
-description: PROACTIVE — Use before writing any Jira issue description, comment, or JQL query to ensure correct syntax. Use when formatting text in Jira wiki markup or Markdown, creating tables, panels, code blocks, or info/warning panels in Jira. Use when building JQL filters, dashboards, or automation rules with smart values. Use when converting content between Markdown and Jira wiki markup, or when encountering Jira text formatting errors. Use when searching issues via JQL with operators like WAS, CHANGED, IN, or date functions like startOfWeek(), currentUser().
+description: "Use before writing any Jira issue description, comment, or JQL query to ensure correct syntax. Use when formatting text in Jira wiki markup or Markdown, creating tables, panels, code blocks, or info/warning panels in Jira. Use when building JQL filters, dashboards, or automation rules with smart values. Use when converting content between Markdown and Jira wiki markup, or when encountering Jira text formatting errors. Use when searching issues via JQL with operators like WAS, CHANGED, IN, or date functions like startOfWeek(), currentUser()."
 ---
 
 # Jira Syntax Reference

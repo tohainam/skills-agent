@@ -17,7 +17,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from tc_utils import (
     _extract_brace_body,
-    _simple_yaml_parse,
     compute_hash,
     detect_language,
     dump_yaml_string,
@@ -255,32 +254,6 @@ class TestExtractBraceBody(unittest.TestCase):
         ]
         body, end = _extract_brace_body(lines, 0)
         self.assertEqual(end, 3)
-
-
-class TestSimpleYamlParse(unittest.TestCase):
-    def test_flat_dict(self):
-        text = "name: John\nage: 30\nactive: true"
-        result = _simple_yaml_parse(text)
-        self.assertEqual(result["name"], "John")
-        self.assertEqual(result["age"], 30)
-        self.assertEqual(result["active"], True)
-
-    def test_empty_value_becomes_none(self):
-        """Keys with no value and no children should be None (matching PyYAML)."""
-        text = "name: John\nnotes:"
-        result = _simple_yaml_parse(text)
-        self.assertEqual(result["name"], "John")
-        self.assertIsNone(result["notes"])
-
-    def test_list(self):
-        text = "items:\n  - foo\n  - bar\n  - baz"
-        result = _simple_yaml_parse(text)
-        self.assertEqual(result["items"], ["foo", "bar", "baz"])
-
-    def test_quoted_string(self):
-        text = 'title: "Hello World"'
-        result = _simple_yaml_parse(text)
-        self.assertEqual(result["title"], "Hello World")
 
 
 class TestParseFrontmatter(unittest.TestCase):

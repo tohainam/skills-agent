@@ -214,7 +214,7 @@ Large change sets can overwhelm a single agent context. Use chunked processing b
 | ------------- | ---------------- | -------------------------------------------------- |
 | < 15          | **Single pass**  | Process all impacted test cases in one batch        |
 | 15 – 50       | **Module chunks** | Group by module/directory, process sequentially    |
-| 50+           | **Parallel**     | Group by module, dispatch sub-agents in parallel   |
+| 50+           | **Parallel**     | Group by module, dispatch parallel agents           |
 
 ### Module-Based Chunking
 
@@ -261,13 +261,13 @@ After all chunks:
   9. Generate consolidated report
 ```
 
-### Parallel Sub-Agents (50+ files)
+### Parallel Processing (50+ files)
 
 ```
 1. Run Level 1 + Level 2 detection (global, before splitting)
 2. Group impacted test cases by module
-3. Dispatch sub-agents (one per module):
-   Each sub-agent:
+3. Dispatch parallel agents (one per module) using your platform's concurrency:
+   Each agent:
      a. Receives: module's changed files + impacted test cases + relevant fingerprints
      b. Runs Level 3 classification
      c. Updates test cases for its module
@@ -481,13 +481,13 @@ Run this checklist after every maintenance pass:
    d. Archive test cases for deleted files
    e. Collect module results
 
---- Workflow B2: Parallel Sub-Agent Processing ---
-6. FOR each module, dispatch sub-agent with:
+--- Workflow B2: Parallel Agent Processing ---
+6. FOR each module, dispatch parallel agent with:
    - Module's changed files
    - Module's impacted test cases
    - Relevant portion of _fingerprints.yaml
    - Instructions: run Level 3, update test cases, return results
-7. Collect results from all sub-agents
+7. Collect results from all agents
 
 --- Both B1 and B2 continue here ---
 8. Merge all updates to metadata files
@@ -506,9 +506,9 @@ Run this checklist after every maintenance pass:
 - New module added → add new module block
 - Coverage gap identified → add to coverage_notes
 
-## Change Log Template
+## Change Log
 
-Optionally maintain a changelog for test case updates:
+Maintain a `_changelog.md` file in the test cases directory to track all maintenance updates:
 
 ```markdown
 # Test Case Changelog
@@ -550,13 +550,13 @@ Optionally maintain a changelog for test case updates:
 
 ## Script Usage
 
-Two Python scripts in `scripts/` automate the metadata generation and impact detection steps of the maintenance workflow. Both use only Python stdlib (PyYAML optional, fallback included).
+Python scripts in `scripts/` automate the metadata generation and impact detection steps of the maintenance workflow.
 
 ### Prerequisites
 
-- Python 3.8+
-- No pip install required (stdlib only)
-- PyYAML improves YAML output quality if available but is not required
+- Python 3.8+ (see SKILL.md Phase 1 for setup)
+- Virtual environment with PyYAML installed (`bash setup_env.sh`)
+- All scripts must run inside the virtual environment (`source .venv/bin/activate`)
 
 ### Script 1: `generate_metadata.py` — Generate Metadata Files
 
@@ -655,6 +655,15 @@ impacted_test_cases:
     hops: 1
 ```
 
+**Staleness detection:**
+
+When using `--git-diff`, the script compares metadata `generated_at` date against the git commit date (via `git log -1 --format=%ci`). If metadata is older than the commit being compared, it warns:
+
+```
+WARNING: _fingerprints.yaml is stale (generated: 2025-05-01, comparing against commit from: 2025-06-15).
+Consider regenerating with generate_metadata.py.
+```
+
 **Graceful degradation:**
 
 | Condition | Behavior |
@@ -663,6 +672,7 @@ impacted_test_cases:
 | No `_fingerprints.yaml` | Level 3 defaults all impacts to MEDIUM |
 | No `--source-root` | Level 3 uses stored hashes only (no re-parsing) |
 | No test cases found | Outputs empty report |
+| Stale metadata | Warns to stderr, continues with existing data |
 
 ### Practical Workflow Integration
 
@@ -686,8 +696,19 @@ Contains shared utilities used by both scripts:
 - `parse_frontmatter(md_file)` — extract YAML frontmatter from .md files
 - `compute_hash(content, length)` — SHA-256 truncated to N hex chars
 - `normalize_whitespace(text)` — strip comments, collapse whitespace for hashing
-- `load_yaml(path)` / `write_yaml(path, data)` — YAML I/O (PyYAML preferred, fallback custom parser)
+- `load_yaml(path)` / `write_yaml(path, data)` — YAML I/O (via PyYAML)
 - `resolve_import_path(import_str, current_file, source_root)` — resolve relative imports
 - `scan_source_files(source_root, languages)` — walk directory tree with language filtering
 - `extract_imports(source_text, language)` — regex-based import extraction
 - `extract_functions(source_text, language)` — function extraction (regex or Python ast)
+
+### Test Suite: `test_tc_scripts.py`
+
+Verifies correct behavior of all scripts. Run after modifying any script:
+
+```bash
+source .venv/bin/activate
+python scripts/test_tc_scripts.py -v
+```
+
+Covers: hashing, YAML I/O, import extraction (TS/Py/Go), function extraction, brace body parsing, frontmatter parsing, and all 3 levels of impact detection.

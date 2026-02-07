@@ -1,6 +1,6 @@
 ---
 name: atlassian-wiki-api
-description: PROACTIVE — Use when making HTTP requests to Confluence REST API (v1 or v2). Use when creating, reading, updating, or deleting Confluence pages, blog posts, comments, attachments, spaces, labels, whiteboards, databases, folders, or smart links via API. Use when building curl commands or scripts for Confluence automation. Use when authenticating to Confluence Cloud or Data Center API. Use when searching Confluence content with CQL queries. Use when encountering /wiki/rest/api/ or /wiki/api/v2/ endpoints. Use when working with Confluence API pagination, error handling, rate limits, space permissions, classification levels, or content redactions.
+description: "Use when making HTTP requests to Confluence REST API (v1 or v2). Use when creating, reading, updating, or deleting Confluence pages, blog posts, comments, attachments, spaces, labels, whiteboards, databases, folders, or smart links via API. Use when building curl commands or scripts for Confluence automation. Use when authenticating to Confluence Cloud or Data Center API. Use when searching Confluence content with CQL queries. Use when encountering /wiki/rest/api/ or /wiki/api/v2/ endpoints. Use when working with Confluence API pagination, error handling, rate limits, space permissions, classification levels, or content redactions."
 ---
 
 # Confluence Wiki REST API

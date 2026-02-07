@@ -41,6 +41,56 @@ from tc_utils import (
 )
 
 
+# --- Staleness detection ---
+
+
+def _get_git_commit_date(ref):
+    """Get the commit date for a git ref as YYYY-MM-DD string."""
+    try:
+        result = subprocess.run(
+            ["git", "log", "-1", "--format=%ci", ref],
+            capture_output=True, text=True, check=True,
+        )
+        # Output format: "2025-06-15 14:30:00 +0700" → extract date part
+        date_str = result.stdout.strip().split(" ")[0]
+        return date_str
+    except (subprocess.CalledProcessError, FileNotFoundError, IndexError):
+        return None
+
+
+def check_metadata_staleness(dep_graph, fingerprints, git_ref):
+    """Warn if metadata generated_at is older than the git ref commit date.
+
+    Prints warnings to stderr. Does not block execution.
+    Only runs when git_ref is provided (--git-diff mode).
+    """
+    if not git_ref:
+        return
+
+    commit_date = _get_git_commit_date(git_ref)
+    if not commit_date:
+        return
+
+    for label, data in [
+        ("_dependency-graph.yaml", dep_graph),
+        ("_fingerprints.yaml", fingerprints),
+    ]:
+        if not data:
+            continue
+        generated_at = data.get("generated_at", "")
+        if not generated_at:
+            continue
+        # Compare date strings (YYYY-MM-DD format is lexicographically sortable)
+        gen_date = str(generated_at).strip().strip('"')
+        if gen_date < commit_date:
+            print(
+                f"WARNING: {label} is stale (generated: {gen_date}, "
+                f"comparing against commit from: {commit_date}). "
+                f"Consider regenerating with generate_metadata.py.",
+                file=sys.stderr,
+            )
+
+
 # --- Impact levels ---
 IMPACT_NONE = "none"
 IMPACT_LOW = "low"
@@ -450,15 +500,22 @@ def main():
 
     print(f"Loaded {len(test_cases)} test cases", file=sys.stderr)
 
+    # Load metadata files
+    dep_graph_path = os.path.join(test_cases_dir, "_dependency-graph.yaml")
+    dep_graph = load_yaml(dep_graph_path)
+    fp_path = os.path.join(test_cases_dir, "_fingerprints.yaml")
+    fingerprints = load_yaml(fp_path)
+
+    # Staleness check — warn if metadata is older than the git ref
+    git_ref = args.git_diff if args.git_diff else None
+    check_metadata_staleness(dep_graph, fingerprints, git_ref)
+
     # Level 1: Direct impact
     print("Running Level 1 (Direct) detection...", file=sys.stderr)
     level1 = detect_level1(test_cases, changed_files)
     print(f"  Level 1: {len(level1)} directly impacted", file=sys.stderr)
 
     # Level 2: Transitive impact
-    dep_graph_path = os.path.join(test_cases_dir, "_dependency-graph.yaml")
-    dep_graph = load_yaml(dep_graph_path)
-
     if dep_graph:
         print("Running Level 2 (Transitive) detection...", file=sys.stderr)
         level2 = detect_level2(test_cases, changed_files, dep_graph, set(level1.keys()))
@@ -476,8 +533,6 @@ def main():
     all_impacts.update(level2)
 
     # Level 3: Behavioral classification
-    fp_path = os.path.join(test_cases_dir, "_fingerprints.yaml")
-    fingerprints = load_yaml(fp_path)
 
     if fingerprints:
         print("Running Level 3 (Behavioral) classification...", file=sys.stderr)

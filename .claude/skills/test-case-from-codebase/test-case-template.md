@@ -1,7 +1,7 @@
-# Test Case Template
+# E2E Test Case Template (AAA Pattern)
 
-Use this template when generating test cases from codebase analysis.
-Copy and fill in all required fields. Remove optional fields if not needed.
+Use this template when generating E2E (End-to-End) test cases from codebase analysis.
+All test cases follow the **AAA pattern**: Arrange (preconditions/setup), Act (user steps), Assert (expected results).
 
 ---
 
@@ -10,29 +10,29 @@ Copy and fill in all required fields. Remove optional fields if not needed.
 ```markdown
 ---
 # === REQUIRED FIELDS ===
-id: TC-{MODULE}-{NNN} # Unique ID: TC-AUTH-001, TC-PAY-015
-title: "{Brief descriptive title}" # Max 120 chars, describes behavior
-suite: "{module-name}" # Logical grouping: authentication, payments, users
-type: "{test-type}" # unit | integration | e2e | api | ui | performance | security
+id: TC-{MODULE}-{NNN} # Unique ID: TC-AUTH-001, TC-CHECKOUT-015
+title: "{Brief descriptive title}" # Max 120 chars, describes user behavior
+suite: "{module-name}" # Logical grouping: authentication, checkout, profile
+type: e2e # Default for E2E test cases
 priority: "{priority}" # P0 (critical) | P1 (high) | P2 (medium) | P3 (low)
 
 # === RECOMMENDED FIELDS ===
 tags: [smoke, regression, happy-path] # Filterable labels
-preconditions: # State that MUST exist before test runs
+preconditions: # State that MUST exist before test runs (Arrange)
   - "Condition 1"
   - "Condition 2"
 source_files: # Source code files this test covers
-  - "src/path/to/file.ts"
-  - "src/path/to/related-file.ts"
+  - "src/path/to/component.tsx"
+  - "src/path/to/service.ts"
 source_functions: # Function-level mapping for precise change detection
-  - file: "src/path/to/file.ts"
-    function: "functionName"
+  - file: "src/path/to/component.tsx"
+    function: "ComponentName"
     signature_hash: "a1b2c3d4" # 8-char hash, auto-generated during maintenance
-  - file: "src/path/to/related-file.ts"
-    function: "relatedFunction"
+  - file: "src/path/to/service.ts"
+    function: "serviceFunction"
     signature_hash: "e5f6a7b8"
 requirements: # Linked requirement/story IDs
-  - "REQ-AUTH-001"
+  - "REQ-{MODULE}-001"
   - "STORY-1234"
 
 # === OPTIONAL FIELDS ===
@@ -53,43 +53,56 @@ estimated_time: "5 min" # Estimated execution time
 
 ## Description
 
-[1-3 sentences explaining WHAT this test validates and WHY it matters.
-Focus on the business behavior, not implementation details.]
+[1-3 sentences explaining WHAT user flow this test validates and WHY it matters.
+Focus on the end-to-end business scenario, not implementation details.]
 
-## Steps
+## Arrange (Preconditions & Test Data)
 
-1. **[Action verb]** [specific instruction with exact data]
-   - Input: `{exact value or data}`
-   - Target: [element/endpoint/component]
+**Preconditions:**
+- [Precondition 1: initial system state]
+- [Precondition 2: required data exists]
+- [Precondition 3: user permissions/roles]
 
-2. **[Action verb]** [next specific instruction]
-   - Input: `{exact value}`
-
-3. **[Verify]** [what to check]
-   - Check: [specific assertion]
-
-## Expected Results
-
-- [ ] [Specific, measurable outcome 1]
-- [ ] [Specific, measurable outcome 2]
-- [ ] [Specific, measurable outcome 3]
-
-## Test Data
+**Test Data:**
 
 | Parameter | Value    | Notes           |
 | --------- | -------- | --------------- |
 | {param1}  | {value1} | {optional note} |
 | {param2}  | {value2} |                 |
 
+## Act (User Steps)
+
+1. **[Action verb]** [specific user action with exact location/element]
+   - Location: [page/URL/component]
+   - Input: `{exact value or data}`
+   - Interaction: [click/type/select/etc.]
+
+2. **[Action verb]** [next specific user action]
+   - Location: [specific element identifier]
+   - Input: `{exact value}`
+
+3. **[Action verb]** [continue step-by-step user flow]
+   - Location: [where user interacts]
+
+4. **[Action verb]** [final user action to trigger result]
+   - Action: [what user does]
+
+## Assert (Expected Results)
+
+- [ ] [Specific, measurable outcome 1: what user sees/receives]
+- [ ] [Specific, measurable outcome 2: system state change]
+- [ ] [Specific, measurable outcome 3: data verification]
+- [ ] [Specific, measurable outcome 4: UI feedback/confirmation]
+
 ## Edge Cases to Consider
 
-- [Edge case 1 — what happens when...]
-- [Edge case 2 — boundary condition...]
-- [Edge case 3 — error scenario...]
+- [Edge case 1: what happens when user...]
+- [Edge case 2: boundary condition in user flow...]
+- [Edge case 3: error scenario from user perspective...]
 
 ## Notes
 
-[Any additional context, known issues, or dependencies]
+[Any additional context, known issues, browser compatibility, or test environment requirements]
 ```
 
 ---
@@ -101,285 +114,337 @@ Focus on the business behavior, not implementation details.]
 id: TC-{MODULE}-{NNN}
 title: "{title}"
 suite: "{suite}"
-type: "{type}"
+type: e2e
 priority: "{priority}"
-tags: [{ tags }]
+tags: [{tags}]
 preconditions:
   - "{precondition}"
 source_files:
   - "{file}"
-# Optional: add source_functions, content_hash, dependencies for enhanced change detection
-# See full template above for details
+source_functions:
+  - file: "{file}"
+    function: "{function}"
+    signature_hash: "{hash}"
+dependencies:
+  - "{dependency}"
+content_hash: "{hash}"
+impact_level: medium
 ---
 
 ## Description
 
-{description}
+{Brief description of the E2E user flow}
 
-## Steps
+## Arrange (Preconditions & Test Data)
 
-1. {step 1}
-2. {step 2}
-3. {step 3}
+**Preconditions:**
+- {precondition 1}
+- {precondition 2}
 
-## Expected Results
+**Test Data:**
+{key test data for the scenario}
 
-- [ ] {result 1}
-- [ ] {result 2}
+## Act (User Steps)
+
+1. **{Action}** {specific user step with location and input}
+2. **{Action}** {next user step}
+3. **{Action}** {continue flow}
+
+## Assert (Expected Results)
+
+- [ ] {expected result 1}
+- [ ] {expected result 2}
+- [ ] {expected result 3}
 ```
 
 ---
 
-## Examples by Test Type
+## Example 1: Login E2E Flow
 
-### API Test Case
-
-````markdown
+```markdown
 ---
-id: TC-API-001
-title: Create user with valid data returns 201
-suite: users
-type: api
-priority: P1
-tags: [smoke, regression, happy-path]
+id: TC-AUTH-001
+title: User can log in with valid credentials and access dashboard
+suite: authentication
+type: e2e
+priority: P0
+tags: [smoke, critical-path, happy-path]
 preconditions:
-  - API server is running
+  - User account exists with email "testuser@example.com" and password "SecurePass123!"
   - Database is accessible
-  - No user with email "test@example.com" exists
+  - Application is running on http://localhost:3000
 source_files:
-  - src/routes/users.ts
-  - src/services/userService.ts
-  - src/models/User.ts
+  - src/pages/Login.tsx
+  - src/components/LoginForm.tsx
+  - src/services/authService.ts
+  - src/pages/Dashboard.tsx
 source_functions:
-  - file: src/routes/users.ts
-    function: createUserHandler
-    signature_hash: "f1e2d3c4"
-  - file: src/services/userService.ts
-    function: createUser
-    signature_hash: "b5a6c7d8"
+  - file: src/components/LoginForm.tsx
+    function: handleSubmit
+    signature_hash: "a1b2c3d4"
+  - file: src/services/authService.ts
+    function: login
+    signature_hash: "e5f6a7b8"
+  - file: src/services/authService.ts
+    function: verifyCredentials
+    signature_hash: "f9g0h1i2"
 dependencies:
   - src/models/User.ts
   - src/utils/validation.ts
+  - src/utils/tokenManager.ts
+requirements:
+  - REQ-AUTH-001
+  - STORY-456
+content_hash: "1a2b3c4d5e6f7a8b"
+impact_level: high
+automation_status: automated
+estimated_time: "2 min"
 ---
 
 ## Description
 
-Validates that the user creation endpoint accepts valid user data
-and returns a 201 Created response with the user object.
+Validates the complete login flow for a user with valid credentials. This test
+ensures users can authenticate successfully and are redirected to the dashboard
+with proper session establishment. This is a P0 critical user path.
 
-## Steps
+## Arrange (Preconditions & Test Data)
 
-1. **Send** POST request to `/api/v1/users`
-   - Headers: `Content-Type: application/json`
-   - Body:
-     ```json
-     {
-       "name": "John Doe",
-       "email": "test@example.com",
-       "password": "SecurePass123!"
-     }
-     ```
+**Preconditions:**
+- User account exists in the database
+- User email is verified
+- No active session exists (user is logged out)
+- Browser cookies are cleared
 
-2. **Verify** response status code
-   - Expected: `201 Created`
+**Test Data:**
 
-3. **Verify** response body structure
-   - Check: body contains `id`, `name`, `email`, `createdAt`
-   - Check: body does NOT contain `password`
+| Parameter | Value                    | Notes                  |
+| --------- | ------------------------ | ---------------------- |
+| Email     | testuser@example.com     | Valid registered email |
+| Password  | SecurePass123!           | Correct password       |
+| Dashboard | http://localhost:3000/dashboard | Expected redirect URL |
 
-4. **Verify** database state
-   - Check: user record exists with email "test@example.com"
-   - Check: password is hashed (not plaintext)
+## Act (User Steps)
 
-## Expected Results
+1. **Navigate** to the login page
+   - Location: `http://localhost:3000/login`
+   - Verify: Login form is visible with email and password fields
 
-- [ ] Response status is `201 Created`
-- [ ] Response body contains user `id` (non-empty string/number)
-- [ ] Response body `name` equals "John Doe"
-- [ ] Response body `email` equals "test@example.com"
-- [ ] Response body does NOT include `password` field
-- [ ] User record exists in database
-- [ ] Stored password is bcrypt-hashed
+2. **Enter** email address in the email input field
+   - Location: Email input field (id: "email" or name: "email")
+   - Input: `testuser@example.com`
+   - Interaction: Type the email address
 
-## Test Data
+3. **Enter** password in the password input field
+   - Location: Password input field (id: "password" or name: "password")
+   - Input: `SecurePass123!`
+   - Interaction: Type the password (should be masked)
 
-| Parameter | Value            | Notes                 |
-| --------- | ---------------- | --------------------- |
-| name      | John Doe         | Valid full name       |
-| email     | test@example.com | Unique email          |
-| password  | SecurePass123!   | Meets password policy |
-````
+4. **Click** the "Login" button
+   - Location: Submit button with text "Login" or "Sign In"
+   - Action: Click to submit the login form
 
-### UI/E2E Test Case
+5. **Wait** for page transition
+   - Expected: Loading indicator appears briefly
+   - Expected: User is redirected to dashboard
+
+## Assert (Expected Results)
+
+- [ ] User is redirected to dashboard page (`/dashboard`)
+- [ ] Dashboard displays user's name or email in header/navigation
+- [ ] Session token is stored in browser (localStorage or cookies)
+- [ ] No error messages are displayed
+- [ ] User can see dashboard content (widgets, data, navigation menu)
+- [ ] Logout button is visible in navigation
+- [ ] Browser URL is `http://localhost:3000/dashboard`
+- [ ] Page title updates to include "Dashboard"
+
+## Edge Cases to Consider
+
+- User enters wrong password: should display "Invalid credentials" error
+- User enters non-existent email: should display "Invalid credentials" error
+- User submits empty form: should display field validation errors
+- Network timeout during login: should display connection error
+- User session expires: should redirect back to login with appropriate message
+- User tries to access dashboard while logged out: should redirect to login
+
+## Notes
+
+- Test should verify that password is never visible in network requests (check DevTools)
+- Ensure CSRF token is properly included if applicable
+- Test with different browsers: Chrome, Firefox, Safari
+- Verify that "Remember Me" functionality works if implemented
+```
+
+---
+
+## Example 2: Checkout E2E Flow
 
 ```markdown
 ---
-id: TC-UI-001
-title: User can complete checkout with credit card
+id: TC-CHECKOUT-001
+title: User can complete checkout with credit card and receive order confirmation
 suite: checkout
 type: e2e
 priority: P0
-tags: [smoke, critical-path]
+tags: [smoke, critical-path, payment, happy-path]
 preconditions:
   - User is logged in as "buyer@example.com"
-  - Shopping cart contains at least 1 item
-  - Test credit card is available (4242424242424242)
+  - Shopping cart contains 2 items: "Laptop ($999.99)" and "Mouse ($29.99)"
+  - User has a saved shipping address or can enter a new one
+  - Payment gateway (Stripe test mode) is available
+  - Email service is configured
 source_files:
   - src/pages/Checkout.tsx
+  - src/components/CartSummary.tsx
+  - src/components/ShippingForm.tsx
   - src/components/PaymentForm.tsx
   - src/services/paymentService.ts
+  - src/services/orderService.ts
+  - src/pages/OrderConfirmation.tsx
+source_functions:
+  - file: src/pages/Checkout.tsx
+    function: CheckoutPage
+    signature_hash: "c1d2e3f4"
+  - file: src/components/PaymentForm.tsx
+    function: handlePaymentSubmit
+    signature_hash: "g5h6i7j8"
+  - file: src/services/paymentService.ts
+    function: processPayment
+    signature_hash: "k9l0m1n2"
+  - file: src/services/orderService.ts
+    function: createOrder
+    signature_hash: "o3p4q5r6"
+dependencies:
+  - src/models/Order.ts
+  - src/models/Payment.ts
+  - src/utils/stripe.ts
+  - src/utils/emailService.ts
+requirements:
+  - REQ-CHECKOUT-001
+  - REQ-PAYMENT-002
+  - STORY-789
+content_hash: "9f8e7d6c5b4a3c2d"
+impact_level: high
+automation_status: to_be_automated
+estimated_time: "5 min"
 ---
 
 ## Description
 
-Validates the complete checkout flow from cart review through
-payment confirmation. This is a P0 critical business path.
+Validates the complete checkout flow from cart review through payment processing
+to order confirmation. This test ensures users can successfully purchase items,
+make payment with credit card, and receive proper confirmation. This is a P0
+critical business path representing the core revenue flow.
 
-## Steps
+## Arrange (Preconditions & Test Data)
 
-1. **Navigate** to `/checkout`
-   - Verify: Cart summary displays items and total
+**Preconditions:**
+- User is authenticated and logged in
+- Shopping cart is not empty (contains test products)
+- Product inventory is sufficient
+- Stripe is in test mode
+- Email delivery is working
+- No pending orders for this user
 
-2. **Enter** shipping address
-   - Name: "John Doe"
-   - Address: "123 Main St"
-   - City: "San Francisco"
-   - State: "CA"
-   - Zip: "94105"
+**Test Data:**
 
-3. **Click** "Continue to Payment"
-   - Verify: Payment form is displayed
+| Parameter      | Value                    | Notes                        |
+| -------------- | ------------------------ | ---------------------------- |
+| Cart Total     | $1,029.98                | Laptop + Mouse               |
+| Shipping Name  | Jane Smith               | Test user name               |
+| Address        | 456 Oak Avenue           | Test address                 |
+| City           | Los Angeles              | Valid city                   |
+| State          | CA                       | Two-letter state code        |
+| ZIP            | 90001                    | Valid ZIP                    |
+| Card Number    | 4242 4242 4242 4242      | Stripe test card (success)   |
+| Expiry         | 12/28                    | Future expiration            |
+| CVC            | 123                      | Valid CVC                    |
+| Email          | buyer@example.com        | User's email for confirmation|
 
-4. **Enter** credit card details
-   - Number: `4242 4242 4242 4242`
-   - Expiry: `12/28`
-   - CVC: `123`
+## Act (User Steps)
 
-5. **Click** "Place Order"
-   - Verify: Loading spinner appears
+1. **Navigate** to the checkout page
+   - Location: `http://localhost:3000/checkout`
+   - Verify: Page loads with cart summary section visible
 
-6. **Wait** for confirmation page
-   - Verify: Order confirmation number is displayed
-   - Verify: Email confirmation is sent
+2. **Review** cart summary
+   - Location: Cart summary section (top or right side of checkout page)
+   - Verify: See "Laptop - $999.99" listed
+   - Verify: See "Mouse - $29.99" listed
+   - Verify: Subtotal shows "$1,029.98"
 
-## Expected Results
+3. **Enter** shipping address in the shipping form
+   - Location: Shipping address section
+   - Input Name field: `Jane Smith`
+   - Input Address field: `456 Oak Avenue`
+   - Input City field: `Los Angeles`
+   - Select State dropdown: `CA`
+   - Input ZIP field: `90001`
 
-- [ ] Cart summary shows correct items and total
-- [ ] Shipping form validates all required fields
-- [ ] Payment processes successfully
-- [ ] Order confirmation page displays with order number
-- [ ] Confirmation email is received
-- [ ] Order appears in user's order history
-- [ ] Inventory is decremented
-```
+4. **Click** "Continue to Payment" button
+   - Location: Bottom of shipping section
+   - Action: Click to proceed to payment step
+   - Verify: Payment form becomes visible
 
-### Security Test Case
+5. **Enter** credit card details in the payment form
+   - Location: Payment section with card input fields
+   - Input Card Number: `4242 4242 4242 4242` (type or paste)
+   - Input Expiry Date: `12/28`
+   - Input CVC: `123`
+   - Input Cardholder Name: `Jane Smith`
 
-```markdown
----
-id: TC-SEC-001
-title: SQL injection in login form is prevented
-suite: authentication
-type: security
-priority: P0
-tags: [security, owasp, injection]
-preconditions:
-  - Login page is accessible
-  - WAF/input sanitization is active
-source_files:
-  - src/auth/login.ts
-  - src/middleware/sanitize.ts
----
+6. **Review** order summary one final time
+   - Location: Order summary panel (usually right sidebar)
+   - Verify: Total amount shows "$1,029.98"
+   - Verify: Shipping address is displayed correctly
 
-## Description
+7. **Click** "Place Order" button
+   - Location: Bottom of payment section or order summary
+   - Action: Click to submit order and process payment
+   - Verify: Loading spinner or "Processing..." indicator appears
 
-Validates that the login endpoint properly sanitizes input
-to prevent SQL injection attacks (OWASP A03:2021).
+8. **Wait** for order processing and confirmation page
+   - Expected: Page transitions to order confirmation
+   - Expected: URL changes to `/order-confirmation` or `/order/{order-id}`
 
-## Steps
+## Assert (Expected Results)
 
-1. **Send** POST to `/api/auth/login`
-   - Body: `{"email": "' OR '1'='1", "password": "anything"}`
-   - Expected: Authentication fails
+- [ ] Order confirmation page is displayed
+- [ ] Order confirmation number is visible (format: `ORD-XXXXXX`)
+- [ ] Success message displayed: "Your order has been placed successfully!"
+- [ ] Order summary shows correct items: Laptop and Mouse
+- [ ] Order total displays "$1,029.98"
+- [ ] Shipping address is shown: "Jane Smith, 456 Oak Avenue, Los Angeles, CA 90001"
+- [ ] Payment method shows last 4 digits: "•••• 4242"
+- [ ] Estimated delivery date is displayed
+- [ ] Order appears in user's order history (`/orders` or `/account/orders`)
+- [ ] Email confirmation is sent to buyer@example.com
+- [ ] Email contains order number, items, total, and shipping details
+- [ ] Shopping cart is now empty
+- [ ] Product inventory is decremented (Laptop: -1, Mouse: -1)
+- [ ] Payment record exists in database with status "completed"
+- [ ] Order record exists in database with status "pending" or "processing"
 
-2. **Send** POST to `/api/auth/login`
-   - Body: `{"email": "admin'--", "password": ""}`
-   - Expected: Authentication fails
+## Edge Cases to Consider
 
-3. **Send** POST to `/api/auth/login`
-   - Body: `{"email": "'; DROP TABLE users;--", "password": ""}`
-   - Expected: Authentication fails, no data loss
+- Invalid credit card number: should display "Invalid card number" error
+- Expired credit card: should display "Card expired" error
+- Insufficient funds (use Stripe test card 4000000000009995): should show payment declined
+- Network error during payment: should display error and not charge card
+- Empty cart during checkout: should redirect to cart page with message
+- Out of stock item: should display error before payment step
+- Missing required shipping field: should show validation error
+- Payment timeout: should handle gracefully and allow retry
+- Duplicate order submission (double-click): should prevent duplicate charges
 
-4. **Verify** database integrity
-   - Check: users table exists and data is intact
+## Notes
 
-## Expected Results
-
-- [ ] All injection attempts return 400 or 401 (not 500)
-- [ ] No SQL errors exposed in response body
-- [ ] Database tables are unaffected
-- [ ] Attempts are logged in security audit log
-- [ ] No sensitive data leaked in error messages
-```
-
-### Unit Test Case
-
-```markdown
----
-id: TC-CALC-001
-title: Calculate discount applies 10% for orders over $100
-suite: pricing
-type: unit
-priority: P1
-tags: [business-logic, calculation]
-preconditions:
-  - calculateDiscount function is available
-source_files:
-  - src/services/pricing.ts
----
-
-## Description
-
-Validates the discount calculation business rule: orders over $100
-receive a 10% discount on the subtotal.
-
-## Steps
-
-1. **Call** `calculateDiscount(subtotal: 150.00)`
-   - Expected return: `15.00`
-
-2. **Call** `calculateDiscount(subtotal: 100.01)`
-   - Expected return: `10.001` (rounded to `10.00`)
-
-3. **Call** `calculateDiscount(subtotal: 100.00)`
-   - Expected return: `0.00` (exactly $100 does NOT qualify)
-
-4. **Call** `calculateDiscount(subtotal: 99.99)`
-   - Expected return: `0.00`
-
-5. **Call** `calculateDiscount(subtotal: 0)`
-   - Expected return: `0.00`
-
-6. **Call** `calculateDiscount(subtotal: -10)`
-   - Expected: throws error or returns `0.00`
-
-## Expected Results
-
-- [ ] $150 order gets $15 discount
-- [ ] $100.01 order gets $10.00 discount (rounded)
-- [ ] Exactly $100 gets no discount (boundary)
-- [ ] Below $100 gets no discount
-- [ ] Zero amount returns zero discount
-- [ ] Negative amount is handled gracefully
-
-## Test Data
-
-| Subtotal | Expected Discount | Category              |
-| -------- | ----------------- | --------------------- |
-| 150.00   | 15.00             | Happy path            |
-| 100.01   | 10.00             | Boundary (just above) |
-| 100.00   | 0.00              | Boundary (exact)      |
-| 99.99    | 0.00              | Boundary (just below) |
-| 0.00     | 0.00              | Edge case             |
-| -10.00   | Error/0.00        | Invalid input         |
+- Use Stripe test cards: https://stripe.com/docs/testing
+- Verify that card details are never logged in server logs
+- Check that PCI compliance is maintained (card data handled by Stripe)
+- Test should verify that payment is idempotent (no duplicate charges)
+- Ensure 3D Secure flows work if enabled
+- Test with different browsers: Chrome, Firefox, Safari, Edge
+- Verify mobile responsiveness if applicable
+- Check that order confirmation email is not in spam folder
 ```
