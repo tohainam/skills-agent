@@ -1,0 +1,192 @@
+# JSON Schema for Test Case YAML Frontmatter Validation
+# Use this to validate the YAML frontmatter of test case .md files
+#
+# Validation approach:
+#   1. Parse YAML frontmatter from .md file (between --- delimiters)
+#   2. Validate against this schema
+#
+# Compatible with: ajv, jsonschema (Python), go-jsonschema, any JSON Schema validator
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+title: "Test Case Schema"
+description: "Schema for validating test case YAML frontmatter"
+type: object
+
+required:
+  - id
+  - title
+  - suite
+  - type
+  - priority
+
+properties:
+  id:
+    type: string
+    pattern: "^TC-[A-Z]+-\\d{3}$"
+    description: "Unique test case ID. Format: TC-{MODULE}-{NNN}"
+    examples:
+      - "TC-AUTH-001"
+      - "TC-PAY-015"
+      - "TC-USER-003"
+
+  title:
+    type: string
+    maxLength: 120
+    minLength: 10
+    description: "Descriptive title explaining the behavior being tested"
+
+  suite:
+    type: string
+    minLength: 1
+    description: "Logical grouping/module name"
+    examples:
+      - "authentication"
+      - "payments"
+      - "users"
+      - "checkout"
+
+  type:
+    type: string
+    enum:
+      - unit
+      - integration
+      - e2e
+      - api
+      - ui
+      - performance
+      - security
+    description: "Type of test"
+
+  priority:
+    type: string
+    enum:
+      - P0
+      - P1
+      - P2
+      - P3
+    description: "P0=critical, P1=high, P2=medium, P3=low"
+
+  severity:
+    type: string
+    enum:
+      - critical
+      - major
+      - moderate
+      - minor
+      - cosmetic
+    description: "Impact severity if the test fails"
+
+  tags:
+    type: array
+    items:
+      type: string
+    minItems: 1
+    description: "Filterable labels for test organization"
+    examples:
+      - ["smoke", "regression", "happy-path"]
+      - ["security", "owasp", "injection"]
+      - ["edge-case", "boundary"]
+
+  preconditions:
+    type: array
+    items:
+      type: string
+      minLength: 1
+    description: "Conditions that must exist before test execution"
+
+  postconditions:
+    type: array
+    items:
+      type: string
+    description: "Expected state after test execution"
+
+  source_files:
+    type: array
+    items:
+      type: string
+      pattern: "^[\\w./-]+$"
+    description: "Source code files this test case covers"
+
+  requirements:
+    type: array
+    items:
+      type: string
+    description: "Linked requirement or user story IDs"
+
+  automation_status:
+    type: string
+    enum:
+      - manual
+      - automated
+      - to_be_automated
+    default: manual
+    description: "Whether this test case has been automated"
+
+  version:
+    type: string
+    pattern: "^\\d+\\.\\d+$"
+    description: "Test case version (semver major.minor)"
+    examples:
+      - "1.0"
+      - "1.1"
+      - "2.0"
+
+  author:
+    type: string
+    description: "Author of the test case"
+
+  created_date:
+    type: string
+    format: date
+    description: "Creation date in YYYY-MM-DD format"
+
+  modified_date:
+    type: string
+    format: date
+    description: "Last modification date in YYYY-MM-DD format"
+
+  estimated_time:
+    type: string
+    description: "Estimated execution time"
+    examples:
+      - "2 min"
+      - "5 min"
+      - "15 min"
+
+additionalProperties: false
+
+# === VALIDATION EXAMPLES ===
+#
+# Valid minimal:
+#   id: TC-AUTH-001
+#   title: Verify successful login with valid credentials
+#   suite: authentication
+#   type: integration
+#   priority: P0
+#
+# Valid full:
+#   id: TC-PAY-003
+#   title: Process refund for canceled order within 30 days
+#   suite: payments
+#   type: api
+#   priority: P1
+#   severity: major
+#   tags: [regression, refund]
+#   preconditions:
+#     - Order ORD-123 exists with status "canceled"
+#     - Order was placed within last 30 days
+#   source_files:
+#     - src/services/refundService.ts
+#     - src/routes/payments.ts
+#   requirements:
+#     - REQ-PAY-005
+#   automation_status: to_be_automated
+#   version: "1.0"
+#   author: QA Team
+#   created_date: "2025-01-15"
+#
+# Invalid (will fail validation):
+#   id: AUTH-001          # Missing TC- prefix
+#   title: "Test login"   # Too short (< 10 chars)
+#   type: "functional"    # Not in enum
+#   priority: "High"      # Must be P0-P3

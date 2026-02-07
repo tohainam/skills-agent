@@ -1,0 +1,12 @@
+{
+    "env": {
+        "ENABLE_TOOL_SEARCH": "true",
+        "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+    },
+    "alwaysThinkingEnabled": true,
+    "language": "Vietnamese",
+    "statusLine": {
+        "type": "command",
+        "command": "bash \"${CLAUDE_PROJECT_ROOT:-.}/.claude/statusline.sh\" 2>/dev/null || bash .claude/statusline.sh"
+    }
+}
