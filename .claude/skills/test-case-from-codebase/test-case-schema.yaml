@@ -107,6 +107,49 @@ properties:
       pattern: "^[\\w./-]+$"
     description: "Source code files this test case covers"
 
+  source_functions:
+    type: array
+    items:
+      type: object
+      required:
+        - file
+        - function
+      properties:
+        file:
+          type: string
+          pattern: "^[\\w./-]+$"
+          description: "Source file path"
+        function:
+          type: string
+          description: "Function/method name"
+        signature_hash:
+          type: string
+          pattern: "^[a-f0-9]{8}$"
+          description: "8-char hash of function signature for change detection"
+      additionalProperties: false
+    description: "Function-level mapping for precise change detection. Each entry links a specific function to this test case."
+
+  content_hash:
+    type: string
+    pattern: "^[a-f0-9]{16}$"
+    description: "16-char hash of source files content at last review. Used to detect changes since last maintenance pass."
+
+  impact_level:
+    type: string
+    enum:
+      - none
+      - low
+      - medium
+      - high
+    description: "Impact level assessed at last maintenance. none=no behavioral change, low=refactoring only, medium=internal logic change, high=signature/contract change."
+
+  dependencies:
+    type: array
+    items:
+      type: string
+      pattern: "^[\\w./-]+$"
+    description: "Files that source_files import/depend on. Used for transitive impact detection — when a dependency changes, this test case may need review."
+
   requirements:
     type: array
     items:
@@ -178,6 +221,18 @@ additionalProperties: false
 #   source_files:
 #     - src/services/refundService.ts
 #     - src/routes/payments.ts
+#   source_functions:
+#     - file: src/services/refundService.ts
+#       function: processRefund
+#       signature_hash: "a1b2c3d4"
+#     - file: src/routes/payments.ts
+#       function: handleRefundRequest
+#       signature_hash: "e5f6a7b8"
+#   content_hash: "1a2b3c4d5e6f7a8b"
+#   impact_level: medium
+#   dependencies:
+#     - src/models/Order.ts
+#     - src/services/paymentGateway.ts
 #   requirements:
 #     - REQ-PAY-005
 #   automation_status: to_be_automated

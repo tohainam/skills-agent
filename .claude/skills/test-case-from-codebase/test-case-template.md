@@ -24,6 +24,13 @@ preconditions: # State that MUST exist before test runs
 source_files: # Source code files this test covers
   - "src/path/to/file.ts"
   - "src/path/to/related-file.ts"
+source_functions: # Function-level mapping for precise change detection
+  - file: "src/path/to/file.ts"
+    function: "functionName"
+    signature_hash: "a1b2c3d4" # 8-char hash, auto-generated during maintenance
+  - file: "src/path/to/related-file.ts"
+    function: "relatedFunction"
+    signature_hash: "e5f6a7b8"
 requirements: # Linked requirement/story IDs
   - "REQ-AUTH-001"
   - "STORY-1234"
@@ -33,6 +40,10 @@ severity: "{severity}" # critical | major | moderate | minor | cosmetic
 automation_status: manual # manual | automated | to_be_automated
 postconditions: # State/cleanup after test
   - "Condition to verify after test"
+content_hash: "1a2b3c4d5e6f7a8b" # 16-char hash of source content at last review
+impact_level: medium # none | low | medium | high — assessed at last maintenance
+dependencies: # Files imported by source_files (for transitive detection)
+  - "src/path/to/dependency.ts"
 version: "1.0" # Test case version
 author: "{name}" # Who wrote this test case
 created_date: "YYYY-MM-DD"
@@ -97,6 +108,8 @@ preconditions:
   - "{precondition}"
 source_files:
   - "{file}"
+# Optional: add source_functions, content_hash, dependencies for enhanced change detection
+# See full template above for details
 ---
 
 ## Description
@@ -137,6 +150,16 @@ source_files:
   - src/routes/users.ts
   - src/services/userService.ts
   - src/models/User.ts
+source_functions:
+  - file: src/routes/users.ts
+    function: createUserHandler
+    signature_hash: "f1e2d3c4"
+  - file: src/services/userService.ts
+    function: createUser
+    signature_hash: "b5a6c7d8"
+dependencies:
+  - src/models/User.ts
+  - src/utils/validation.ts
 ---
 
 ## Description

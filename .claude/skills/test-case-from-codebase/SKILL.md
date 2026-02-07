@@ -32,13 +32,14 @@ Read codebase, generate structured test cases, maintain them when code changes.
 
 ## Quick Reference
 
-| Action                     | Command/Approach                                   |
-| -------------------------- | -------------------------------------------------- |
-| **Generate from codebase** | Analyze → Classify → Prioritize → Generate         |
-| **Update on changes**      | `git diff` → Impact analysis → Regenerate affected |
-| **Organize**               | `test-cases/{module}/{TC-MODULE-NNN}.md`           |
-| **Validate format**        | Check against `test-case-schema.yaml`              |
-| **Track coverage**         | Maintain `_traceability.yaml`                      |
+| Action                     | Command/Approach                                       |
+| -------------------------- | ------------------------------------------------------ |
+| **Generate from codebase** | Analyze → Classify → Prioritize → Generate             |
+| **Update on changes**      | 3-level detection → Impact classify → Update affected  |
+| **Organize**               | `test-cases/{module}/{TC-MODULE-NNN}.md`               |
+| **Validate format**        | Check against `test-case-schema.yaml`                  |
+| **Track coverage**         | Maintain `_traceability.yaml`                          |
+| **Track dependencies**     | Maintain `_dependency-graph.yaml`, `_fingerprints.yaml`|
 
 ## Core Workflow
 
@@ -186,6 +187,8 @@ test-cases/
   users/
     TC-USER-001-create-user.md
   _traceability.yaml
+  _dependency-graph.yaml   # import relationships between source files (for Level 2 detection)
+  _fingerprints.yaml       # function signature + body hashes (for Level 3 detection)
   _suite-config.yaml
   _coverage-summary.md
 ```
@@ -199,6 +202,8 @@ test-cases/
 - [ ] Expected results are specific and verifiable
 - [ ] Preconditions are stated
 - [ ] Source files are linked
+- [ ] `source_functions` included with valid signature hashes (recommended)
+- [ ] `dependencies` listed for transitive detection (if applicable)
 - [ ] Priority is assigned
 - [ ] Tags are relevant
 
@@ -206,19 +211,34 @@ test-cases/
 
 See `maintenance-guide.md` in this directory for the full maintenance workflow.
 
+**Multi-level impact detection** replaces simple grep-based detection:
+
+```
+Level 1 (Direct):     changed file → test cases with that file in source_files
+Level 2 (Transitive): changed file → files that import it → test cases for those files
+Level 3 (Behavioral): compare function signature + body hash → classify severity
+```
+
+Level 2 requires `_dependency-graph.yaml`. Level 3 requires `_fingerprints.yaml`. Without these metadata files, the algorithm gracefully degrades to Level 1 only (backward compatible).
+
 **Quick maintenance flow:**
 
 ```bash
 # 1. Detect changed files
 git diff --name-only HEAD~1
 
-# 2. Find impacted test cases
-grep -rl "changed-file.ts" test-cases/
+# 2. Run multi-level detection (see maintenance-guide.md)
+#    Level 1: grep test-cases/ for source_files matching changed files
+#    Level 2: check _dependency-graph.yaml for transitive imports
+#    Level 3: compare _fingerprints.yaml to classify impact severity
 
-# 3. Review and update affected test cases
-# 4. Create new test cases for new features
+# 3. Update test cases ordered by impact (HIGH → MEDIUM → LOW)
+# 4. Create new test cases for new features (include source_functions)
 # 5. Archive obsolete test cases
+# 6. Update metadata: _fingerprints.yaml, _dependency-graph.yaml
 ```
+
+**Chunked processing** for large change sets (15+ files): group by module and process sequentially. For 50+ files, dispatch sub-agents per module. See `maintenance-guide.md` for details.
 
 ## Test Case Format
 
@@ -244,6 +264,16 @@ preconditions:
 source_files:
   - src/auth/login.ts
   - src/auth/session.ts
+source_functions:
+  - file: src/auth/login.ts
+    function: authenticateUser
+    signature_hash: "a1b2c3d4"
+  - file: src/auth/session.ts
+    function: createSession
+    signature_hash: "e5f6a7b8"
+dependencies:
+  - src/models/User.ts
+  - src/utils/jwt.ts
 ---
 
 ## Description
@@ -265,9 +295,9 @@ Brief explanation of what this test validates and why it matters.
 See `test-case-template.md` for the full template with all fields.
 See `test-case-schema.yaml` for validation schema.
 
-## Traceability Matrix
+## Traceability & Metadata Files
 
-Maintain a `_traceability.yaml` file linking source code to test cases:
+### `_traceability.yaml` — Source ↔ Test Case mapping
 
 ```yaml
 # _traceability.yaml
@@ -292,6 +322,16 @@ modules:
       - TC-PAY-002
     coverage_notes: "Subscription billing needs test cases"
 ```
+
+### `_dependency-graph.yaml` — Import relationships (for Level 2 detection)
+
+Maps which files import which other files. Used by the maintenance workflow to detect transitive impacts (e.g., if `User.ts` changes, test cases for `userService.ts` which imports it are also flagged). See `maintenance-guide.md` for format and generation instructions.
+
+### `_fingerprints.yaml` — Function hashes (for Level 3 detection)
+
+Stores function signature hashes and body hashes for each source file referenced by test cases. Used to classify changes as behavioral (HIGH/MEDIUM) vs. cosmetic (LOW/NONE). See `maintenance-guide.md` for format and generation instructions.
+
+**Both metadata files are caches** — they can be regenerated entirely from source code at any time.
 
 ## Multi-Agent Compatibility
 
