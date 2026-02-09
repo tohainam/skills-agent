@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
-# Setup virtual environment for codebase-to-e2e-test-cases skill scripts.
-# Supports macOS and Linux. For Windows, see SKILL.md Phase 1 instructions.
+# Setup virtual environment for e2e-test-design skill scripts.
+# Supports macOS, Linux, and WSL. For native Windows, see SKILL.md Phase 1 instructions.
+#
+# Windows (PowerShell):
+#   python -m venv .venv
+#   .venv\Scripts\activate
+#   pip install --upgrade pip
+#   pip install -r requirements.txt
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -50,6 +56,34 @@ source "$VENV_DIR/bin/activate"
 echo "Installing dependencies from $REQ_FILE ..."
 pip install --upgrade pip -q
 pip install -r "$REQ_FILE" -q
+
+# ── Fix SSL certificates on macOS ──
+# Python on macOS doesn't use system certificates by default.
+# This ensures EasyOCR can download language models without SSL errors.
+if [ "$(uname)" = "Darwin" ]; then
+    CERT_SCRIPT="/Applications/Python ${VERSION}/Install Certificates.command"
+    if [ -f "$CERT_SCRIPT" ]; then
+        echo "Fixing macOS SSL certificates..."
+        bash "$CERT_SCRIPT" 2>/dev/null || true
+    else
+        # Fallback: use certifi + symlink
+        echo "Setting up SSL certificates via certifi..."
+        $PYTHON -c "
+import subprocess, os, ssl, certifi
+cert_path = certifi.where()
+openssl_dir = ssl.get_default_verify_paths().openssl_capath or ''
+if openssl_dir:
+    cafile = os.path.join(os.path.dirname(openssl_dir), 'cert.pem')
+    if not os.path.exists(cafile) or os.path.islink(cafile):
+        try:
+            if os.path.islink(cafile): os.remove(cafile)
+            os.symlink(cert_path, cafile)
+            print(f'  Linked {cafile} -> {cert_path}')
+        except OSError:
+            print(f'  Could not symlink, set SSL_CERT_FILE={cert_path} in your shell')
+" 2>/dev/null || echo "  Note: SSL cert fix skipped (non-critical — script handles this at runtime)"
+    fi
+fi
 
 echo ""
 echo "Setup complete."

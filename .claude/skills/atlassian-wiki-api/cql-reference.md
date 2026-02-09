@@ -277,17 +277,20 @@ type = page AND space = "DEV" AND label != "archived"
 ### Using in REST API
 
 ```bash
+# Setup auth (see api-reference.md for details)
+CONFLUENCE_AUTH=$(echo -n "email@domain.com:API_TOKEN" | base64)
+
 # URL-encode the CQL query
-curl -u user:token \
-  'https://domain.atlassian.net/wiki/rest/api/search?cql=type%3Dpage%20AND%20space%3DDEV&limit=50&expand=content.body.storage'
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "https://domain.atlassian.net/wiki/rest/api/search?cql=type%3Dpage%20AND%20space%3DDEV&limit=50&expand=content.body.storage"
 
 # With context
-curl -u user:token \
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
   'https://domain.atlassian.net/wiki/rest/api/search?cql=type=page&cqlcontext={"spaceKey":"DEV"}'
 
 # Using content/search endpoint
-curl -u user:token \
-  'https://domain.atlassian.net/wiki/rest/api/content/search?cql=label=important&expand=space,version'
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "https://domain.atlassian.net/wiki/rest/api/content/search?cql=label=important&expand=space,version"
 ```
 
 ---

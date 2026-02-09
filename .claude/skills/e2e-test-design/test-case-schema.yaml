@@ -152,6 +152,14 @@ properties:
     default: manual
     description: "Whether this test case has been automated"
 
+  automation_test_file:
+    type: string
+    pattern: "^[\\w./-]+\\.spec\\.(ts|js)$"
+    description: "Relative path to Playwright automation test file. Set by e2e-test-automation skill when test is automated."
+    examples:
+      - "tests/e2e/campaign/TC-CAMP-001.spec.ts"
+      - "tests/e2e/checkout/TC-CHECKOUT-001.spec.ts"
+
   version:
     type: string
     pattern: "^\\d+\\.\\d+$"
@@ -183,7 +191,56 @@ properties:
       - "5 min"
       - "15 min"
 
-additionalProperties: false
+  wiki_sources:
+    type: array
+    items:
+      type: object
+      properties:
+        page_id:
+          type: string
+          description: "Confluence page ID"
+        title:
+          type: string
+          description: "Page title at time of test case generation"
+        space_key:
+          type: string
+          description: "Confluence space key"
+        version:
+          type: integer
+          description: "Page version number when test case was generated"
+        url:
+          type: string
+          format: uri
+          description: "Full URL to the Confluence page"
+        sections:
+          type: array
+          items:
+            type: string
+          description: "Specific sections referenced from the wiki page"
+      required:
+        - page_id
+        - title
+    description: "Confluence wiki pages used as specification source for this test case"
+
+  wiki_images:
+    type: array
+    items:
+      type: object
+      properties:
+        path:
+          type: string
+          description: "Relative path to downloaded image file (e.g., _assets/12345/diagram.png)"
+        original_url:
+          type: string
+          description: "Original attachment URL in Confluence"
+        description:
+          type: string
+          description: "Brief description of what the image shows"
+      required:
+        - path
+    description: "Images downloaded from Confluence wiki pages referenced in this test case"
+
+additionalProperties: true
 
 # === VALIDATION EXAMPLES ===
 #
@@ -224,6 +281,17 @@ additionalProperties: false
 #   version: "1.0"
 #   author: QA Team
 #   created_date: "2025-01-15"
+#   wiki_sources:
+#     - page_id: "294913"
+#       title: "Employee Onboarding Process v3.2"
+#       space_key: "HR"
+#       version: 15
+#       url: "https://company.atlassian.net/wiki/spaces/HR/pages/294913"
+#       sections: ["Onboarding Steps", "System Access Requirements"]
+#   wiki_images:
+#     - path: "_assets/294913/onboarding-flow-diagram.png"
+#       original_url: "https://company.atlassian.net/wiki/download/attachments/294913/onboarding-flow-diagram.png"
+#       description: "Onboarding workflow diagram"
 #
 # Invalid (will fail validation):
 #   id: AUTH-001          # Missing TC- prefix

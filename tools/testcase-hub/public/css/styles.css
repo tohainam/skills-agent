@@ -1372,6 +1372,345 @@ body {
   50% { opacity: 0.4; }
 }
 
+/* ─── Wiki Sources ─────────────────────────────────── */
+.wiki-sources-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wiki-source-card {
+  padding: 8px 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--info);
+}
+
+.wiki-source-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wiki-source-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--info);
+  flex-shrink: 0;
+}
+
+.wiki-source-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.wiki-source-link:hover {
+  text-decoration: underline;
+}
+
+.wiki-source-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.wiki-source-space {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 5px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.wiki-source-version {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.wiki-source-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+  padding-left: 20px;
+}
+
+.wiki-source-section {
+  font-size: 11px;
+  padding: 1px 6px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--text-muted);
+}
+
+/* ─── Wiki Images ──────────────────────────────────── */
+.wiki-images-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.wiki-image-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--bg-secondary);
+  transition: all var(--transition);
+}
+
+.wiki-image-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.wiki-image-thumb {
+  position: relative;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.wiki-image-thumb:hover {
+  opacity: 0.9;
+}
+
+.wiki-image-thumb img {
+  width: 100%;
+  height: 90px;
+  object-fit: cover;
+  display: block;
+}
+
+.wiki-image-label {
+  display: block;
+  padding: 3px 6px;
+  font-size: 10px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ─── Wiki Image Card ─────────────────────────────── */
+.wiki-image-card {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── OCR Toggle & Text ──────────────────────────── */
+.wiki-image-ocr-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 3px 6px;
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-tertiary, var(--bg-secondary));
+  color: var(--text-dim);
+  font-size: 10px;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.wiki-image-ocr-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+.wiki-image-ocr-toggle.active {
+  color: var(--accent);
+}
+
+.wiki-image-ocr-toggle svg {
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+.ocr-toggle-arrow {
+  margin-left: auto;
+  font-size: 8px;
+}
+
+.wiki-image-ocr-text {
+  max-height: 150px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-primary);
+}
+
+.wiki-image-ocr-text pre {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.4;
+}
+
+/* ─── Image Lightbox ───────────────────────────────── */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lightbox-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.8);
+}
+
+.lightbox-content {
+  position: relative;
+  max-width: 90vw;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.lightbox-close {
+  position: absolute;
+  top: -36px;
+  right: 0;
+  width: 32px;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  border-radius: 50%;
+  color: white;
+  font-size: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--transition);
+}
+
+.lightbox-close:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.lightbox-img {
+  max-width: 90vw;
+  max-height: 80vh;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+
+.lightbox-caption {
+  margin-top: 8px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.7);
+  text-align: center;
+}
+
+/* ─── Sidebar Wiki Icon ────────────────────────────── */
+.tc-item-wiki {
+  width: 12px;
+  height: 12px;
+  color: var(--info);
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+.tc-item:hover .tc-item-wiki {
+  opacity: 1;
+}
+
+/* ─── Dashboard Wiki Card ──────────────────────────── */
+.dash-card.card-wiki .dash-card-value { color: var(--info); }
+.dash-card.card-wiki { border-left: 3px solid var(--info); }
+
+/* ─── Dashboard Wiki Pages ─────────────────────────── */
+.wiki-pages-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wiki-page-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wiki-page-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--info);
+  flex-shrink: 0;
+}
+
+.wiki-page-title {
+  font-size: 13px;
+  color: var(--text-secondary);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiki-page-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* ─── Export Dropdown ──────────────────────────────── */
+.export-wrapper {
+  position: relative;
+}
+
+.export-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  min-width: 200px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  z-index: 200;
+  padding: 4px 0;
+}
+
+.export-dropdown-item {
+  display: block;
+  width: 100%;
+  padding: 8px 14px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.export-dropdown-item:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
 /* ─── Utility ───────────────────────────────────────── */
 .hidden { display: none !important; }
 

@@ -11,6 +11,7 @@ const App = {
     Search.init();
     this._initResize();
     this._initRefreshBtn();
+    this._initExportBtn();
     this._initThemeToggle();
     this._initFileWatcher();
 
@@ -112,6 +113,48 @@ const App = {
 
       document.addEventListener('mousemove', onMove);
       document.addEventListener('mouseup', onUp);
+    });
+  },
+
+  // ─── Export Button ─────────────────────────────────
+
+  _initExportBtn() {
+    const btn = document.getElementById('btnExport');
+    const dropdown = document.getElementById('exportDropdown');
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dropdown.classList.toggle('hidden');
+    });
+
+    // Close dropdown when clicking outside
+    document.addEventListener('click', () => {
+      dropdown.classList.add('hidden');
+    });
+
+    dropdown.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const item = e.target.closest('.export-dropdown-item');
+      if (!item) return;
+
+      const action = item.dataset.action;
+      const params = {};
+
+      if (action === 'filtered') {
+        const priority = document.getElementById('filterPriority').value;
+        if (priority) params.priority = priority;
+        // Check if a module is contextually selected from sidebar
+        const activeItem = document.querySelector('.tc-item.active');
+        if (activeItem) {
+          const group = activeItem.closest('.module-group');
+          if (group) params.module = group.dataset.module;
+        }
+      } else if (action === 'no-images') {
+        params.images = 'false';
+      }
+
+      API.exportExcel(params);
+      dropdown.classList.add('hidden');
     });
   },
 

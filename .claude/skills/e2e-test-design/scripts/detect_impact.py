@@ -40,6 +40,9 @@ from tc_utils import (
     write_yaml,
 )
 
+# Import max_impact here to avoid circular reference — it's defined below
+# but we need it in merge_wiki_impacts too
+
 
 # --- Staleness detection ---
 
@@ -377,6 +380,73 @@ def _get_current_fingerprint(fn_file, fn_name, source_root):
     return None
 
 
+# --- Wiki impact merging ---
+
+
+def merge_wiki_impacts(all_impacts, wiki_report):
+    """Merge wiki change impacts into code change impacts.
+
+    For test cases that appear in both code and wiki impacts, take the
+    maximum impact level. For test cases only in wiki impact, add them.
+
+    Args:
+        all_impacts: dict of tc_id -> impact (from code detection), modified in-place
+        wiki_report: Loaded wiki impact report YAML (from wiki_diff.py)
+
+    Returns:
+        list of wiki-only impacted TC IDs (newly added)
+    """
+    if not wiki_report:
+        return []
+
+    page_results = wiki_report.get("page_results", [])
+    wiki_only_ids = []
+
+    for page_result in page_results:
+        wiki_impact_level = page_result.get("impact_level", "none")
+        if wiki_impact_level == "none":
+            continue
+
+        wiki_reason = page_result.get("reason", "Wiki content changed")
+        page_id = page_result.get("page_id", "")
+        page_title = page_result.get("title", "")
+        linked_tcs = page_result.get("linked_test_cases", [])
+
+        for tc_id in linked_tcs:
+            if tc_id in all_impacts:
+                # Merge: take max impact level
+                existing_level = all_impacts[tc_id].get("impact_level", IMPACT_NONE)
+                merged_level = max_impact(existing_level, wiki_impact_level)
+                if IMPACT_ORDER.get(wiki_impact_level, 0) > IMPACT_ORDER.get(existing_level, 0):
+                    all_impacts[tc_id]["impact_level"] = merged_level
+                    all_impacts[tc_id]["reason"] = f"Wiki: {wiki_reason} (page {page_id}: {page_title})"
+                all_impacts[tc_id]["wiki_change"] = {
+                    "page_id": page_id,
+                    "title": page_title,
+                    "impact_level": wiki_impact_level,
+                    "reason": wiki_reason,
+                }
+            else:
+                # Wiki-only impact — create new entry
+                all_impacts[tc_id] = {
+                    "test_case": {"id": tc_id, "file": "", "meta": {}, "source_files": [], "source_functions": [], "dependencies": []},
+                    "changed_files": [],
+                    "detection_level": 0,
+                    "match_type": "wiki",
+                    "impact_level": wiki_impact_level,
+                    "reason": f"Wiki: {wiki_reason} (page {page_id}: {page_title})",
+                    "wiki_change": {
+                        "page_id": page_id,
+                        "title": page_title,
+                        "impact_level": wiki_impact_level,
+                        "reason": wiki_reason,
+                    },
+                }
+                wiki_only_ids.append(tc_id)
+
+    return wiki_only_ids
+
+
 # --- Build report ---
 
 
@@ -409,6 +479,8 @@ def build_report(all_impacts, changed_files):
             entry["via_file"] = impact["via_file"]
         if impact.get("hops"):
             entry["hops"] = impact["hops"]
+        if impact.get("wiki_change"):
+            entry["wiki_change"] = impact["wiki_change"]
         impacted_list.append(entry)
 
     report = {
@@ -454,6 +526,11 @@ def main():
         "--output",
         default=None,
         help="Output file path (default: stdout)",
+    )
+    parser.add_argument(
+        "--wiki-changes",
+        default=None,
+        help="Path to wiki impact report YAML (from wiki_diff.py). Merges wiki impacts into code impacts.",
     )
 
     args = parser.parse_args()
@@ -543,6 +620,17 @@ def main():
         )
 
     detect_level3(all_impacts, fingerprints, source_root=args.source_root)
+
+    # Merge wiki impacts if provided
+    if args.wiki_changes:
+        wiki_report = load_yaml(args.wiki_changes)
+        if wiki_report:
+            print("Merging wiki change impacts...", file=sys.stderr)
+            wiki_only = merge_wiki_impacts(all_impacts, wiki_report)
+            if wiki_only:
+                print(f"  Wiki-only impacts: {len(wiki_only)} test cases", file=sys.stderr)
+        else:
+            print(f"  Warning: Could not load wiki report from {args.wiki_changes}", file=sys.stderr)
 
     # Build and output report
     report = build_report(all_impacts, changed_files)

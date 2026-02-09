@@ -30,6 +30,20 @@
       </div>
     </div>
     <div class="topbar-right">
+      <div class="export-wrapper" id="exportWrapper">
+        <button class="topbar-btn" id="btnExport" title="Export Excel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+        </button>
+        <div class="export-dropdown hidden" id="exportDropdown">
+          <button class="export-dropdown-item" data-action="all">Export All</button>
+          <button class="export-dropdown-item" data-action="filtered">Export Current Filter</button>
+          <button class="export-dropdown-item" data-action="no-images">Export Without Images</button>
+        </div>
+      </div>
       <button class="topbar-btn" id="btnDashboard" title="Dashboard">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M18 20V10M12 20V4M6 20v-6"/>
@@ -118,6 +132,13 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="9" y="9" width="13" height="13" rx="2"/>
                 <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+              </svg>
+            </button>
+            <button class="copy-id-btn" id="btnExportExcel" title="Export Excel">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
               </svg>
             </button>
             <span class="detail-badge priority-badge" id="detailPriority"></span>
@@ -215,6 +236,14 @@
                   <!-- Read-only, populated by JS -->
                 </div>
               </div>
+
+              <div class="form-group" id="wikiSourcesGroup" style="display:none">
+                <label>Wiki Sources</label>
+                <div class="wiki-sources-list" id="wikiSourcesList">
+                  <!-- Read-only, populated by JS -->
+                </div>
+              </div>
+
             </div>
 
             <div class="form-actions">
@@ -227,6 +256,15 @@
         <!-- Tab: Content -->
         <div class="tab-panel" id="tabContent">
           <div class="content-sections">
+            <div class="content-section" id="wikiImagesGroup" style="display:none">
+              <h3 class="section-title">Screenshots (Wiki Spec)
+                <span class="section-tag readonly">Read-only</span>
+              </h3>
+              <div class="wiki-images-grid" id="wikiImagesList">
+                <!-- Read-only, populated by JS -->
+              </div>
+            </div>
+
             <div class="content-section">
               <h3 class="section-title">Description</h3>
               <textarea id="editDescription" class="section-textarea" rows="4"></textarea>
@@ -269,6 +307,16 @@
         </div>
       </div>
     </main>
+  </div>
+
+  <!-- Image Lightbox Overlay -->
+  <div class="lightbox hidden" id="lightbox">
+    <div class="lightbox-backdrop"></div>
+    <div class="lightbox-content">
+      <button class="lightbox-close" id="lightboxClose">&times;</button>
+      <img class="lightbox-img" id="lightboxImg" src="" alt="">
+      <div class="lightbox-caption" id="lightboxCaption"></div>
+    </div>
   </div>
 
   <!-- Toast Notification -->

@@ -34,28 +34,45 @@ Complete reference for Jira REST API — Cloud (v3) and Data Center/Server (v2).
 
 ## Quick Reference - Authentication
 
+**IMPORTANT: Always use explicit Authorization header.** Do NOT use `curl -u` or `curl --user` — Atlassian API tokens contain special characters (`=`, `+`, `/`) that break shell argument parsing.
+
 ### Cloud — API Token (Basic Auth)
 
 ```bash
-curl -u "user@example.com:API_TOKEN" \
+# Setup auth once (use in all requests)
+JIRA_AUTH=$(echo -n "user@example.com:API_TOKEN" | base64)
+JIRA_URL="https://your-domain.atlassian.net"
+
+curl -s -H "Authorization: Basic ${JIRA_AUTH}" \
   -H "Content-Type: application/json" \
-  https://your-domain.atlassian.net/rest/api/3/issue/PROJ-123
+  "${JIRA_URL}/rest/api/3/issue/PROJ-123"
 ```
 
 ### Cloud — OAuth 2.0 (Bearer)
 
 ```bash
-curl -H "Authorization: Bearer ACCESS_TOKEN" \
+curl -s -H "Authorization: Bearer ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
-  https://api.atlassian.com/ex/jira/{cloudId}/rest/api/3/issue/PROJ-123
+  "https://api.atlassian.com/ex/jira/{cloudId}/rest/api/3/issue/PROJ-123"
 ```
 
 ### Data Center — Personal Access Token (Bearer)
 
 ```bash
-curl -H "Authorization: Bearer YOUR_PAT" \
+curl -s -H "Authorization: Bearer YOUR_PAT" \
   -H "Content-Type: application/json" \
-  https://jira.example.com/rest/api/2/issue/PROJ-123
+  "https://jira.example.com/rest/api/2/issue/PROJ-123"
+```
+
+### For Large Payloads (ADF JSON)
+
+```bash
+# Write JSON payload to file, then reference with -d @
+curl -s -X POST \
+  -H "Authorization: Basic ${JIRA_AUTH}" \
+  -H "Content-Type: application/json" \
+  -d @payload.json \
+  "${JIRA_URL}/rest/api/3/issue"
 ```
 
 ## Quick Reference - Core Endpoints
@@ -232,6 +249,17 @@ GET /rest/agile/1.0/board?startAt=50&maxResults=50
 | Project type change deprecated   | No longer supported via API  |
 
 ## Common Mistakes
+
+### Curl & Shell Pitfalls
+
+| Mistake                                              | Fix                                                                                                                                                                  |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Using `curl -u` or `--user` with API tokens          | **NEVER use `-u`.** Atlassian tokens contain `=`, `+`, `/` that break shell parsing. Always use: `-H "Authorization: Basic $(echo -n 'email:token' \| base64)"`      |
+| Inline JSON with complex ADF content                 | Use file-based approach: write JSON to file with Python/jq, then `curl -d @payload.json`. Avoids shell quoting issues with nested ADF structures                    |
+| Shell variables with special chars in curl args      | Store auth in a variable first: `AUTH=$(echo -n 'e:t' \| base64)` then reference `${AUTH}` in double-quoted strings                                                 |
+| Using single quotes around URLs with shell variables | Single quotes prevent variable expansion. Use double quotes: `"${JIRA_URL}/rest/api/3/issue"` not `'${JIRA_URL}/...'`                                                |
+
+### API Pitfalls
 
 | Mistake                                                  | Fix                                                       |
 | -------------------------------------------------------- | --------------------------------------------------------- |

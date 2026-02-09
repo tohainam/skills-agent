@@ -74,11 +74,19 @@ const Sidebar = {
     const id = tc.id || 'Unknown';
     const title = tc.title || 'Untitled';
 
+    const wikiIcon = (tc.wiki_sources && tc.wiki_sources.length > 0)
+      ? `<svg class="tc-item-wiki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" title="Wiki-linked">
+           <path d="M4 19.5A2.5 2.5 0 016.5 17H20"/>
+           <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/>
+         </svg>`
+      : '';
+
     return `
       <div class="tc-item" data-id="${this._escapeHtml(id)}">
         <span class="tc-item-priority ${priority}"></span>
         <span class="tc-item-id">${this._highlightText(this._escapeHtml(id))}</span>
         <span class="tc-item-title" title="${this._escapeHtml(title)}">${this._highlightText(this._escapeHtml(title))}</span>
+        ${wikiIcon}
       </div>
     `;
   },

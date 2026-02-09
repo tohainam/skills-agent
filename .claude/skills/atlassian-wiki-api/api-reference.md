@@ -14,27 +14,33 @@ Data Center: https://{your-server}/rest/api/
 
 Use Atlassian account email + API token (NOT password).
 
+**IMPORTANT: Always use explicit Authorization header.** Do NOT use `curl -u` or `curl --user` — Atlassian API tokens contain special characters (`=`, `+`, `/`) that break shell argument parsing and cause "blank argument" errors.
+
 ```bash
 # Generate token: https://id.atlassian.com/manage/api-tokens
 
-# Method 1: curl -u flag (auto-encodes)
-curl -u email@domain.com:API_TOKEN \
-  -H "Content-Type: application/json" \
-  "https://domain.atlassian.net/wiki/rest/api/content"
+# CORRECT: Always use explicit Authorization header
+CONFLUENCE_AUTH=$(echo -n "email@domain.com:API_TOKEN" | base64)
+BASE_URL="https://domain.atlassian.net"
 
-# Method 2: explicit header
-TOKEN=$(echo -n "email@domain.com:API_TOKEN" | base64)
-curl -H "Authorization: Basic $TOKEN" \
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
   -H "Content-Type: application/json" \
-  "https://domain.atlassian.net/wiki/rest/api/content"
+  "${BASE_URL}/wiki/rest/api/content"
+```
+
+```bash
+# WRONG — DO NOT USE (breaks with special chars in token):
+# curl -u email@domain.com:API_TOKEN ...
+# curl --user "${EMAIL}:${TOKEN}" ...
 ```
 
 ### Basic Auth (Data Center)
 
-Use username + password directly.
+Use username + password directly. Even on Data Center, prefer the explicit header approach for consistency:
 
 ```bash
-curl -u admin:password \
+DC_AUTH=$(echo -n "admin:password" | base64)
+curl -s -H "Authorization: Basic ${DC_AUTH}" \
   "https://your-server/rest/api/content"
 ```
 
@@ -159,8 +165,8 @@ GET /wiki/rest/api/content/{id}
 **Example:**
 
 ```bash
-curl -u user:token \
-  'https://domain.atlassian.net/wiki/rest/api/content/12345?expand=body.storage,version,space,metadata.labels'
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "https://domain.atlassian.net/wiki/rest/api/content/12345?expand=body.storage,version,space,metadata.labels"
 ```
 
 **Response structure:**
@@ -268,7 +274,8 @@ POST /wiki/rest/api/content/{id}/child/attachment
 **Headers:** `X-Atlassian-Token: no-check` (required), `Content-Type: multipart/form-data`
 
 ```bash
-curl -u user:token -X POST \
+curl -s -X POST \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
   -H "X-Atlassian-Token: no-check" \
   -F "file=@/path/to/file.pdf" \
   -F "comment=File description" \
@@ -282,7 +289,8 @@ POST /wiki/rest/api/content/{id}/child/attachment/{attachmentId}/data
 ```
 
 ```bash
-curl -u user:token -X POST \
+curl -s -X POST \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
   -H "X-Atlassian-Token: no-check" \
   -F "file=@/path/to/updated-file.pdf" \
   "https://domain.atlassian.net/wiki/rest/api/content/12345/child/attachment/att67890/data"
@@ -299,7 +307,8 @@ DELETE /wiki/rest/api/content/{id}/label/{label}
 **Add labels:**
 
 ```bash
-curl -u user:token -X POST \
+curl -s -X POST \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
   -H "Content-Type: application/json" \
   -d '[{"name":"important","prefix":"global"},{"name":"api","prefix":"global"}]' \
   "https://domain.atlassian.net/wiki/rest/api/content/12345/label"
@@ -399,7 +408,8 @@ POST /wiki/rest/api/contentbody/convert/{to}
 **Convert wiki markup to storage:**
 
 ```bash
-curl -u user:token -X POST \
+curl -s -X POST \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
   -H "Content-Type: application/json" \
   -d '{"value":"h1. Title\n*bold*","representation":"wiki"}' \
   "https://domain.atlassian.net/wiki/rest/api/contentbody/convert/storage"
@@ -492,8 +502,8 @@ Scope: read:page:confluence
 **Example:**
 
 ```bash
-curl -u user:token \
-  'https://domain.atlassian.net/wiki/api/v2/pages/12345?body-format=storage&include-labels=true'
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "https://domain.atlassian.net/wiki/api/v2/pages/12345?body-format=storage&include-labels=true"
 ```
 
 #### Update Page
@@ -916,10 +926,11 @@ Premium/Enterprise feature. Enables bypassing access restrictions with `Atl-Conf
 **Loop pattern:**
 
 ```bash
+CONFLUENCE_AUTH=$(echo -n "email@domain.com:API_TOKEN" | base64)
 START=0
 LIMIT=25
 while true; do
-  RESPONSE=$(curl -s -u user:token \
+  RESPONSE=$(curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
     "https://domain.atlassian.net/wiki/rest/api/content?spaceKey=DEV&limit=$LIMIT&start=$START")
   SIZE=$(echo "$RESPONSE" | jq '.size')
   # process results...
@@ -942,9 +953,10 @@ done
 **Loop pattern:**
 
 ```bash
+CONFLUENCE_AUTH=$(echo -n "email@domain.com:API_TOKEN" | base64)
 URL="https://domain.atlassian.net/wiki/api/v2/spaces/12345/pages?limit=25"
 while [ -n "$URL" ]; do
-  RESPONSE=$(curl -s -u user:token "$URL")
+  RESPONSE=$(curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" "$URL")
   # process results...
   URL=$(echo "$RESPONSE" | jq -r '._links.next // empty')
   if [ -n "$URL" ]; then
@@ -1013,16 +1025,19 @@ Beta-RateLimit: limit=100, remaining=95, reset=45
 **Version conflict resolution:**
 
 ```bash
+CONFLUENCE_AUTH=$(echo -n "email@domain.com:API_TOKEN" | base64)
+
 # 1. Get current version
-VERSION=$(curl -s -u user:token \
-  'https://domain.atlassian.net/wiki/rest/api/content/12345?expand=version' \
+VERSION=$(curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "https://domain.atlassian.net/wiki/rest/api/content/12345?expand=version" \
   | jq '.version.number')
 
 # 2. Update with incremented version
-curl -u user:token -X PUT \
-  -H 'Content-Type: application/json' \
+curl -s -X PUT \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  -H "Content-Type: application/json" \
   -d "{\"id\":\"12345\",\"type\":\"page\",\"title\":\"Title\",\"version\":{\"number\":$((VERSION+1))},\"body\":{\"storage\":{\"value\":\"<p>New</p>\",\"representation\":\"storage\"}}}" \
-  'https://domain.atlassian.net/wiki/rest/api/content/12345'
+  "https://domain.atlassian.net/wiki/rest/api/content/12345"
 ```
 
 ---
@@ -1032,27 +1047,43 @@ curl -u user:token -X PUT \
 ### Copy Page Content
 
 ```bash
+CONFLUENCE_AUTH=$(echo -n "email@domain.com:API_TOKEN" | base64)
+
 # 1. Get source page body
-BODY=$(curl -s -u user:token \
-  'https://domain.atlassian.net/wiki/rest/api/content/SOURCE_ID?expand=body.storage' \
+BODY=$(curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "https://domain.atlassian.net/wiki/rest/api/content/SOURCE_ID?expand=body.storage" \
   | jq -r '.body.storage.value')
 
-# 2. Create new page with same body
-curl -u user:token -X POST \
-  -H 'Content-Type: application/json' \
-  -d "{\"type\":\"page\",\"title\":\"Copy of Page\",\"space\":{\"key\":\"DEV\"},\"body\":{\"storage\":{\"value\":$(echo "$BODY" | jq -Rs .),\"representation\":\"storage\"}}}" \
-  'https://domain.atlassian.net/wiki/rest/api/content'
+# 2. Create new page with same body (use file-based approach for safety)
+python3 -c "
+import json
+payload = {
+    'type': 'page', 'title': 'Copy of Page',
+    'space': {'key': 'DEV'},
+    'body': {'storage': {'value': open('/dev/stdin').read(), 'representation': 'storage'}}
+}
+json.dump(payload, open('/tmp/copy-payload.json', 'w'))
+" <<< "$BODY"
+
+curl -s -X POST \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  -H "Content-Type: application/json" \
+  -d @/tmp/copy-payload.json \
+  "https://domain.atlassian.net/wiki/rest/api/content"
 ```
 
 ### Bulk Update Labels
 
 ```bash
+CONFLUENCE_AUTH=$(echo -n "email@domain.com:API_TOKEN" | base64)
+
 # Find pages with old label, add new label
-curl -s -u user:token \
-  'https://domain.atlassian.net/wiki/rest/api/search?cql=label=old-label&limit=100' \
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "https://domain.atlassian.net/wiki/rest/api/search?cql=label=old-label&limit=100" \
   | jq -r '.results[].content.id' \
   | while read ID; do
-    curl -s -u user:token -X POST \
+    curl -s -X POST \
+      -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
       -H "Content-Type: application/json" \
       -d '[{"name":"new-label","prefix":"global"}]' \
       "https://domain.atlassian.net/wiki/rest/api/content/$ID/label"
@@ -1063,7 +1094,8 @@ curl -s -u user:token \
 
 ```bash
 # V1 — archive via status change
-curl -u user:token -X POST \
+curl -s -X POST \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
   -H "Content-Type: application/json" \
   -d '{"pages":[{"id":"12345"},{"id":"67890"}]}' \
   'https://domain.atlassian.net/wiki/rest/api/content/archive'

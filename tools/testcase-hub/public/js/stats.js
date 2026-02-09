@@ -107,6 +107,11 @@ const Stats = {
           <span class="dash-card-value">${stats.byPriority.P3 || 0}</span>
           <span class="dash-card-label">P3 Low</span>
         </div>
+        ${stats.wikiLinked ? `
+        <div class="dash-card card-wiki">
+          <span class="dash-card-value">${stats.wikiLinked}</span>
+          <span class="dash-card-label">Wiki-Linked</span>
+        </div>` : ''}
       </div>
 
       <!-- Grid: Priority + Modules -->
@@ -179,6 +184,24 @@ const Stats = {
             }).join('')}
           </div>
         </div>
+
+        ${Object.keys(stats.byWikiPage || {}).length > 0 ? `
+        <!-- Wiki Pages -->
+        <div class="dash-section">
+          <div class="dash-section-title">Wiki Sources (${Object.keys(stats.byWikiPage).length} pages)</div>
+          <div class="wiki-pages-list">
+            ${Object.entries(stats.byWikiPage).map(([pageId, info]) => `
+              <div class="wiki-page-row">
+                <svg class="wiki-page-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M4 19.5A2.5 2.5 0 016.5 17H20"/>
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/>
+                </svg>
+                <span class="wiki-page-title">${this._escapeHtml(info.title)}</span>
+                <span class="wiki-page-count">${info.count} TC${info.count !== 1 ? 's' : ''}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>` : ''}
 
         <!-- Tag Cloud -->
         <div class="dash-section">

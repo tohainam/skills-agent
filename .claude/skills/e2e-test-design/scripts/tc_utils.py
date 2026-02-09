@@ -449,3 +449,57 @@ def find_test_case_files(test_cases_dir):
             if fname.endswith(".md") and not fname.startswith("_"):
                 results.append(os.path.join(dirpath, fname))
     return results
+
+
+# --- Wiki source utilities ---
+
+
+def parse_wiki_sources(frontmatter):
+    """Extract wiki_sources list from test case frontmatter.
+
+    Args:
+        frontmatter: Parsed YAML frontmatter dict
+
+    Returns:
+        list of wiki source dicts (each with page_id, title, etc.)
+        Empty list if no wiki_sources field.
+    """
+    if not frontmatter or not isinstance(frontmatter, dict):
+        return []
+    sources = frontmatter.get("wiki_sources", [])
+    if not isinstance(sources, list):
+        return []
+    return [s for s in sources if isinstance(s, dict) and "page_id" in s]
+
+
+def find_test_cases_by_wiki_page(test_cases_dir, page_id):
+    """Find all test cases linked to a specific wiki page ID.
+
+    Searches wiki_sources in each test case's frontmatter for the given page_id.
+
+    Args:
+        test_cases_dir: Directory containing test case .md files
+        page_id: Confluence page ID to search for
+
+    Returns:
+        list of dicts: {id, file, wiki_source}
+    """
+    results = []
+    page_id_str = str(page_id)
+
+    for md_path in find_test_case_files(test_cases_dir):
+        meta, _ = parse_frontmatter(md_path)
+        if not meta:
+            continue
+
+        wiki_sources = parse_wiki_sources(meta)
+        for ws in wiki_sources:
+            if str(ws.get("page_id", "")) == page_id_str:
+                results.append({
+                    "id": meta.get("id", os.path.basename(md_path)),
+                    "file": md_path,
+                    "wiki_source": ws,
+                })
+                break
+
+    return results

@@ -4,14 +4,23 @@
 
 ### Cloud — Basic Auth with API Token
 
+**IMPORTANT: Always use explicit Authorization header.** Do NOT use `curl -u` or `curl --user` — Atlassian API tokens contain special characters (`=`, `+`, `/`) that break shell argument parsing and cause "blank argument" errors.
+
 ```bash
 # Generate token at: https://id.atlassian.com/manage-profile/security/api-tokens
 # Base64 encode: email:api_token
-AUTH=$(echo -n "user@example.com:API_TOKEN" | base64)
+JIRA_AUTH=$(echo -n "user@example.com:API_TOKEN" | base64)
+JIRA_URL="https://your-domain.atlassian.net"
 
-curl -H "Authorization: Basic $AUTH" \
+curl -s -H "Authorization: Basic ${JIRA_AUTH}" \
   -H "Content-Type: application/json" \
-  https://your-domain.atlassian.net/rest/api/3/myself
+  "${JIRA_URL}/rest/api/3/myself"
+```
+
+```bash
+# WRONG — DO NOT USE (breaks with special chars in token):
+# curl -u "user@example.com:API_TOKEN" ...
+# curl --user "${EMAIL}:${TOKEN}" ...
 ```
 
 ### Cloud — OAuth 2.0 (3LO)
@@ -366,14 +375,16 @@ DELETE /rest/api/3/issue/PROJ-123/comment/{commentId}
 ### Add Attachment
 
 ```bash
-curl -u "user@example.com:API_TOKEN" \
-  -X POST \
+JIRA_AUTH=$(echo -n "user@example.com:API_TOKEN" | base64)
+
+curl -s -X POST \
+  -H "Authorization: Basic ${JIRA_AUTH}" \
   -H "X-Atlassian-Token: no-check" \
   -F "file=@screenshot.png" \
-  https://your-domain.atlassian.net/rest/api/3/issue/PROJ-123/attachments
+  "https://your-domain.atlassian.net/rest/api/3/issue/PROJ-123/attachments"
 ```
 
-**IMPORTANT:** Must include `X-Atlassian-Token: no-check` header. Content-Type is `multipart/form-data`.
+**IMPORTANT:** Must include `X-Atlassian-Token: no-check` header. Content-Type is `multipart/form-data`. Do NOT use `curl -u` — API tokens contain special chars that break shell parsing.
 
 ### Get/Delete Attachment
 
@@ -743,9 +754,12 @@ Retry-After: 30            # Only on 429 responses
 ### Script: Create Issue and Add Comment
 
 ```bash
+JIRA_AUTH=$(echo -n "user@example.com:$API_TOKEN" | base64)
+JIRA_URL="https://your-domain.atlassian.net"
+
 # Create issue
-RESPONSE=$(curl -s -u "user@example.com:$API_TOKEN" \
-  -X POST \
+RESPONSE=$(curl -s -X POST \
+  -H "Authorization: Basic ${JIRA_AUTH}" \
   -H "Content-Type: application/json" \
   -d '{
     "fields": {
@@ -754,13 +768,13 @@ RESPONSE=$(curl -s -u "user@example.com:$API_TOKEN" \
       "summary": "Deploy v2.0 to staging"
     }
   }' \
-  "https://your-domain.atlassian.net/rest/api/3/issue")
+  "${JIRA_URL}/rest/api/3/issue")
 
 ISSUE_KEY=$(echo $RESPONSE | jq -r '.key')
 
 # Add comment
-curl -s -u "user@example.com:$API_TOKEN" \
-  -X POST \
+curl -s -X POST \
+  -H "Authorization: Basic ${JIRA_AUTH}" \
   -H "Content-Type: application/json" \
   -d '{
     "body": {
@@ -771,29 +785,32 @@ curl -s -u "user@example.com:$API_TOKEN" \
       ]
     }
   }' \
-  "https://your-domain.atlassian.net/rest/api/3/issue/$ISSUE_KEY/comment"
+  "${JIRA_URL}/rest/api/3/issue/$ISSUE_KEY/comment"
 ```
 
 ### Script: Search and Transition All Open Bugs
 
 ```bash
+JIRA_AUTH=$(echo -n "user@example.com:$API_TOKEN" | base64)
+JIRA_URL="https://your-domain.atlassian.net"
+
 # Search for open bugs
-ISSUES=$(curl -s -u "user@example.com:$API_TOKEN" \
-  -X POST \
+ISSUES=$(curl -s -X POST \
+  -H "Authorization: Basic ${JIRA_AUTH}" \
   -H "Content-Type: application/json" \
   -d '{
     "jql": "project = PROJ AND issuetype = Bug AND status = Open",
     "fields": ["key"]
   }' \
-  "https://your-domain.atlassian.net/rest/api/3/search/jql" | jq -r '.issues[].key')
+  "${JIRA_URL}/rest/api/3/search/jql" | jq -r '.issues[].key')
 
 # Transition each to "In Progress" (transition ID 21)
 for KEY in $ISSUES; do
-  curl -s -u "user@example.com:$API_TOKEN" \
-    -X POST \
+  curl -s -X POST \
+    -H "Authorization: Basic ${JIRA_AUTH}" \
     -H "Content-Type: application/json" \
     -d '{"transition": {"id": "21"}}' \
-    "https://your-domain.atlassian.net/rest/api/3/issue/$KEY/transitions"
+    "${JIRA_URL}/rest/api/3/issue/$KEY/transitions"
   echo "Transitioned $KEY"
 done
 ```
@@ -801,6 +818,8 @@ done
 ### Script: Paginate Through All Issues
 
 ```bash
+JIRA_AUTH=$(echo -n "user@example.com:$API_TOKEN" | base64)
+JIRA_URL="https://your-domain.atlassian.net"
 NEXT_TOKEN=""
 PAGE=1
 
@@ -811,11 +830,11 @@ while true; do
     BODY="{\"jql\": \"project = PROJ\", \"maxResults\": 100, \"nextPageToken\": \"$NEXT_TOKEN\", \"fields\": [\"summary\"]}"
   fi
 
-  RESPONSE=$(curl -s -u "user@example.com:$API_TOKEN" \
-    -X POST \
+  RESPONSE=$(curl -s -X POST \
+    -H "Authorization: Basic ${JIRA_AUTH}" \
     -H "Content-Type: application/json" \
     -d "$BODY" \
-    "https://your-domain.atlassian.net/rest/api/3/search/jql")
+    "${JIRA_URL}/rest/api/3/search/jql")
 
   echo "Page $PAGE: $(echo $RESPONSE | jq '.issues | length') issues"
 

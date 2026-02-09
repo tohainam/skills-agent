@@ -49,20 +49,37 @@ Confluence provides **two REST API versions**: V1 (legacy, stable) and V2 (moder
 
 See `api-reference.md` for full authentication details.
 
-**Quick auth methods:**
+**IMPORTANT: Always use explicit Authorization header.** Do NOT use `curl -u` or `curl --user` — Atlassian API tokens contain special characters (`=`, `+`, `/`) that break shell argument parsing.
+
+**Correct auth pattern (always use this):**
 
 ```bash
-# Basic Auth (Cloud) — email + API token
-curl -u email@domain.com:API_TOKEN \
-  "https://your-domain.atlassian.net/wiki/rest/api/content"
+# Step 1: Build auth header (do this once per script)
+CONFLUENCE_AUTH=$(echo -n 'email@domain.com:API_TOKEN' | base64)
 
-# Basic Auth with explicit header
-curl -H "Authorization: Basic $(echo -n 'email:token' | base64)" \
+# Step 2: Use -H flag for all requests
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  -H "Content-Type: application/json" \
   "https://your-domain.atlassian.net/wiki/rest/api/content"
+```
 
-# OAuth 2.0 Bearer Token
-curl -H "Authorization: Bearer ACCESS_TOKEN" \
+**OAuth 2.0 Bearer Token:**
+
+```bash
+curl -s -H "Authorization: Bearer ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
   "https://your-domain.atlassian.net/wiki/rest/api/content"
+```
+
+**For large payloads, use file-based approach:**
+
+```bash
+# Write JSON payload to file first, then reference with -d @
+curl -s -X PUT \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  -H "Content-Type: application/json" \
+  -d @payload.json \
+  "https://your-domain.atlassian.net/wiki/rest/api/content/PAGE_ID"
 ```
 
 **API Token:** Generate at https://id.atlassian.com/manage/api-tokens
@@ -84,12 +101,20 @@ curl -H "Authorization: Bearer ACCESS_TOKEN" \
 
 See `api-reference.md` for complete endpoint details with all parameters.
 
+**Setup auth once (use in all examples below):**
+
+```bash
+CONFLUENCE_AUTH=$(echo -n 'email@domain.com:API_TOKEN' | base64)
+BASE_URL="https://domain.atlassian.net"
+```
+
 ### Create Page
 
 ```bash
-curl -u user:token -X POST \
-  -H 'Content-Type: application/json' \
-  'https://domain.atlassian.net/wiki/rest/api/content' \
+curl -s -X POST \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  -H "Content-Type: application/json" \
+  "${BASE_URL}/wiki/rest/api/content" \
   -d '{
     "type": "page",
     "title": "Page Title",
@@ -107,28 +132,58 @@ curl -u user:token -X POST \
 ### Update Page (version increment required)
 
 ```bash
-curl -u user:token -X PUT \
-  -H 'Content-Type: application/json' \
-  'https://domain.atlassian.net/wiki/rest/api/content/PAGE_ID' \
-  -d '{
-    "id": "PAGE_ID",
-    "type": "page",
-    "title": "Updated Title",
-    "version": {"number": CURRENT_VERSION + 1},
-    "body": {
-      "storage": {
-        "value": "<p>Updated content</p>",
-        "representation": "storage"
+# Step 1: Get current version
+VERSION=$(curl -s \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "${BASE_URL}/wiki/rest/api/content/PAGE_ID?expand=version" \
+  | python3 -c "import sys,json; print(json.load(sys.stdin)['version']['number'])")
+
+# Step 2: Update with incremented version
+curl -s -X PUT \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  -H "Content-Type: application/json" \
+  "${BASE_URL}/wiki/rest/api/content/PAGE_ID" \
+  -d "{
+    \"id\": \"PAGE_ID\",
+    \"type\": \"page\",
+    \"title\": \"Updated Title\",
+    \"version\": {\"number\": $((VERSION + 1))},
+    \"body\": {
+      \"storage\": {
+        \"value\": \"<p>Updated content</p>\",
+        \"representation\": \"storage\"
       }
     }
-  }'
+  }"
+```
+
+**For large HTML content, use file-based payload:**
+
+```bash
+# Create payload.json via Python (handles escaping properly)
+python3 -c "
+import json
+html = open('content.html').read()
+payload = {
+    'id': 'PAGE_ID', 'type': 'page', 'title': 'Title',
+    'version': {'number': VERSION + 1},
+    'body': {'storage': {'value': html, 'representation': 'storage'}}
+}
+json.dump(payload, open('payload.json', 'w'))
+"
+
+curl -s -X PUT \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  -H "Content-Type: application/json" \
+  -d @payload.json \
+  "${BASE_URL}/wiki/rest/api/content/PAGE_ID"
 ```
 
 ### Get Page with Body
 
 ```bash
-curl -u user:token \
-  'https://domain.atlassian.net/wiki/rest/api/content/PAGE_ID?expand=body.storage,version'
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "${BASE_URL}/wiki/rest/api/content/PAGE_ID?expand=body.storage,version"
 ```
 
 ## Core Operations — V2 API
@@ -136,9 +191,10 @@ curl -u user:token \
 ### Create Page
 
 ```bash
-curl -u user:token -X POST \
-  -H 'Content-Type: application/json' \
-  'https://domain.atlassian.net/wiki/api/v2/pages' \
+curl -s -X POST \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  -H "Content-Type: application/json" \
+  "${BASE_URL}/wiki/api/v2/pages" \
   -d '{
     "spaceId": "SPACE_ID",
     "status": "current",
@@ -154,9 +210,10 @@ curl -u user:token -X POST \
 ### Create Page with ADF (Atlas Doc Format)
 
 ```bash
-curl -u user:token -X POST \
-  -H 'Content-Type: application/json' \
-  'https://domain.atlassian.net/wiki/api/v2/pages' \
+curl -s -X POST \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  -H "Content-Type: application/json" \
+  "${BASE_URL}/wiki/api/v2/pages" \
   -d '{
     "spaceId": "SPACE_ID",
     "status": "current",
@@ -173,19 +230,20 @@ curl -u user:token -X POST \
 ### Update Page (V2)
 
 ```bash
-curl -u user:token -X PUT \
-  -H 'Content-Type: application/json' \
-  'https://domain.atlassian.net/wiki/api/v2/pages/PAGE_ID' \
-  -d '{
-    "id": "PAGE_ID",
-    "status": "current",
-    "title": "Updated Title",
-    "version": {"number": CURRENT_VERSION + 1},
-    "body": {
-      "representation": "storage",
-      "value": "<p>Updated content</p>"
+curl -s -X PUT \
+  -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  -H "Content-Type: application/json" \
+  "${BASE_URL}/wiki/api/v2/pages/PAGE_ID" \
+  -d "{
+    \"id\": \"PAGE_ID\",
+    \"status\": \"current\",
+    \"title\": \"Updated Title\",
+    \"version\": {\"number\": $((VERSION + 1))},
+    \"body\": {
+      \"representation\": \"storage\",
+      \"value\": \"<p>Updated content</p>\"
     }
-  }'
+  }"
 ```
 
 ## CQL Search
@@ -196,24 +254,24 @@ See `cql-reference.md` for complete CQL fields, operators, and functions.
 
 ```bash
 # Search by space and type
-curl -u user:token \
-  'https://domain.atlassian.net/wiki/rest/api/search?cql=space=DEV+AND+type=page'
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "${BASE_URL}/wiki/rest/api/search?cql=space=DEV+AND+type=page"
 
 # Search by title
-curl -u user:token \
-  'https://domain.atlassian.net/wiki/rest/api/search?cql=title="My Page"'
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "${BASE_URL}/wiki/rest/api/search?cql=title=%22My%20Page%22"
 
 # Search by label
-curl -u user:token \
-  'https://domain.atlassian.net/wiki/rest/api/search?cql=label=important'
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "${BASE_URL}/wiki/rest/api/search?cql=label=important"
 
 # Full-text search
-curl -u user:token \
-  'https://domain.atlassian.net/wiki/rest/api/search?cql=text~"search term"'
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "${BASE_URL}/wiki/rest/api/search?cql=text~%22search%20term%22"
 
 # Recent changes by current user
-curl -u user:token \
-  'https://domain.atlassian.net/wiki/rest/api/search?cql=contributor=currentUser()+AND+lastmodified>startOfWeek()'
+curl -s -H "Authorization: Basic ${CONFLUENCE_AUTH}" \
+  "${BASE_URL}/wiki/rest/api/search?cql=contributor=currentUser()+AND+lastmodified>startOfWeek()"
 ```
 
 ## Pagination
@@ -238,12 +296,23 @@ GET /wiki/api/v2/pages?limit=25&cursor=OPAQUE_CURSOR_TOKEN
 
 ## Common Mistakes
 
+### Curl & Shell Pitfalls
+
+| Mistake                                              | Fix                                                                                                                                                                      |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Using `curl -u` or `--user` with API tokens          | **NEVER use `-u`.** Atlassian tokens contain `=`, `+`, `/` that break shell parsing. Always use: `-H "Authorization: Basic $(echo -n 'email:token' \| base64)"`          |
+| Inline JSON with complex HTML content                | Use file-based approach: write JSON to file with Python/jq, then `curl -d @payload.json`. Avoids shell quoting issues with nested quotes, angle brackets, special chars |
+| Shell variables with special chars in curl args      | Store auth in a variable first: `AUTH=$(echo -n 'e:t' \| base64)` then reference `${AUTH}` in double-quoted strings                                                     |
+| Using single quotes around URLs with shell variables | Single quotes prevent variable expansion. Use double quotes: `"${BASE_URL}/wiki/rest/api/content"` not `'${BASE_URL}/...'`                                               |
+
+### API Pitfalls
+
 | Mistake                                                  | Fix                                                                                                                        |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Missing version increment on update                      | Always get current version first, then increment by 1                                                                      |
+| Missing version increment on update                      | Always GET current version first, then increment by 1                                                                      |
 | Using V1 body format in V2                               | V2 uses `body.representation` + `body.value` (flat), V1 uses `body.storage.value` + `body.storage.representation` (nested) |
 | Passing ADF as object instead of string                  | `body.value` for `atlas_doc_format` must be `JSON.stringify(adfObject)`                                                    |
-| Not URL-encoding CQL                                     | CQL in query params must be URL-encoded (spaces, special chars)                                                            |
+| Not URL-encoding CQL                                     | CQL in query params must be URL-encoded (spaces, special chars). Use `%22` for `"`, `%20` for spaces                       |
 | Using space key in V2                                    | V2 uses space ID (numeric), not space key (string)                                                                         |
 | Forgetting `X-Atlassian-Token: no-check` for attachments | Required header for multipart upload endpoints                                                                             |
 | Not expanding body on GET                                | Add `?expand=body.storage` (V1) or `?body-format=storage` (V2)                                                             |

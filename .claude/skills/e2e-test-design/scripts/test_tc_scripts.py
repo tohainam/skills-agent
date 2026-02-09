@@ -33,7 +33,12 @@ from detect_impact import (
     detect_level1,
     detect_level2,
     detect_level3,
+    merge_wiki_impacts,
 )
+
+from tc_utils import parse_wiki_sources, find_test_cases_by_wiki_page
+from wiki_fetcher import make_auth_header, extract_image_refs, convert_storage_to_markdown
+from wiki_diff import diff_versions, classify_wiki_change_impact
 
 
 # ─────────────────────────────────────────────────
@@ -523,6 +528,336 @@ class TestBuildReport(unittest.TestCase):
         report = build_report(impacts, [])
         self.assertEqual(report["impacted_test_cases"][0]["impact_level"], "high")
         self.assertEqual(report["impacted_test_cases"][1]["impact_level"], "low")
+
+
+# ─────────────────────────────────────────────────
+# Wiki-related pure function tests
+# ─────────────────────────────────────────────────
+
+
+class TestParseWikiSources(unittest.TestCase):
+    def test_valid_wiki_sources(self):
+        frontmatter = {
+            "id": "TC-001",
+            "wiki_sources": [
+                {"page_id": "12345", "title": "Login Spec"},
+                {"page_id": "67890", "title": "Auth Overview"},
+            ],
+        }
+        result = parse_wiki_sources(frontmatter)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]["page_id"], "12345")
+        self.assertEqual(result[1]["page_id"], "67890")
+
+    def test_no_wiki_sources(self):
+        frontmatter = {"id": "TC-001", "title": "Test Case"}
+        result = parse_wiki_sources(frontmatter)
+        self.assertEqual(result, [])
+
+    def test_invalid_wiki_sources(self):
+        # Non-list wiki_sources
+        frontmatter = {"wiki_sources": "not-a-list"}
+        result = parse_wiki_sources(frontmatter)
+        self.assertEqual(result, [])
+
+        # Entries without page_id are filtered out
+        frontmatter = {
+            "wiki_sources": [
+                {"page_id": "12345", "title": "Good"},
+                {"title": "Missing page_id"},
+                "not-a-dict",
+            ]
+        }
+        result = parse_wiki_sources(frontmatter)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["page_id"], "12345")
+
+
+class TestFindTestCasesByWikiPage(unittest.TestCase):
+    def test_find_matching(self):
+        tmp_dir = tempfile.mkdtemp()
+        try:
+            # TC with wiki_sources referencing page 12345
+            tc1_path = os.path.join(tmp_dir, "tc-login.md")
+            with open(tc1_path, "w", encoding="utf-8") as f:
+                f.write(
+                    "---\n"
+                    "id: TC-LOGIN-001\n"
+                    "wiki_sources:\n"
+                    "  - page_id: '12345'\n"
+                    "    title: Login Spec\n"
+                    "---\n\n"
+                    "## Steps\n"
+                )
+            # TC without wiki_sources referencing page 12345
+            tc2_path = os.path.join(tmp_dir, "tc-signup.md")
+            with open(tc2_path, "w", encoding="utf-8") as f:
+                f.write(
+                    "---\n"
+                    "id: TC-SIGNUP-001\n"
+                    "wiki_sources:\n"
+                    "  - page_id: '99999'\n"
+                    "    title: Signup Spec\n"
+                    "---\n\n"
+                    "## Steps\n"
+                )
+            results = find_test_cases_by_wiki_page(tmp_dir, "12345")
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0]["id"], "TC-LOGIN-001")
+        finally:
+            for fname in os.listdir(tmp_dir):
+                os.unlink(os.path.join(tmp_dir, fname))
+            os.rmdir(tmp_dir)
+
+    def test_no_match(self):
+        tmp_dir = tempfile.mkdtemp()
+        try:
+            tc_path = os.path.join(tmp_dir, "tc-other.md")
+            with open(tc_path, "w", encoding="utf-8") as f:
+                f.write(
+                    "---\n"
+                    "id: TC-OTHER-001\n"
+                    "wiki_sources:\n"
+                    "  - page_id: '99999'\n"
+                    "    title: Other Spec\n"
+                    "---\n\n"
+                    "## Steps\n"
+                )
+            results = find_test_cases_by_wiki_page(tmp_dir, "12345")
+            self.assertEqual(len(results), 0)
+        finally:
+            os.unlink(tc_path)
+            os.rmdir(tmp_dir)
+
+
+class TestMakeAuthHeader(unittest.TestCase):
+    def test_basic_header(self):
+        import base64
+        header = make_auth_header("user@example.com", "my-api-token")
+        self.assertIn("Authorization", header)
+        self.assertTrue(header["Authorization"].startswith("Basic "))
+        # Decode and verify
+        encoded = header["Authorization"].split(" ", 1)[1]
+        decoded = base64.b64decode(encoded).decode("utf-8")
+        self.assertEqual(decoded, "user@example.com:my-api-token")
+
+    def test_special_chars(self):
+        import base64
+        # Tokens with =, +, / that break curl -u
+        token = "abc+def/ghi=jkl=="
+        header = make_auth_header("user@example.com", token)
+        encoded = header["Authorization"].split(" ", 1)[1]
+        decoded = base64.b64decode(encoded).decode("utf-8")
+        self.assertEqual(decoded, f"user@example.com:{token}")
+
+
+class TestExtractImageRefs(unittest.TestCase):
+    def test_ac_image_attachment(self):
+        html = '<ac:image><ri:attachment ri:filename="diagram.png"/></ac:image>'
+        refs = extract_image_refs(html)
+        self.assertEqual(len(refs), 1)
+        self.assertEqual(refs[0]["type"], "ac:image")
+        self.assertEqual(refs[0]["filename"], "diagram.png")
+
+    def test_img_tag(self):
+        html = '<img src="https://example.com/photo.jpg"/>'
+        refs = extract_image_refs(html)
+        self.assertEqual(len(refs), 1)
+        self.assertEqual(refs[0]["type"], "img")
+        self.assertEqual(refs[0]["src"], "https://example.com/photo.jpg")
+        self.assertEqual(refs[0]["filename"], "photo.jpg")
+
+    def test_ac_image_url(self):
+        html = '<ac:image><ri:url ri:value="https://example.com/img.png"/></ac:image>'
+        refs = extract_image_refs(html)
+        self.assertEqual(len(refs), 1)
+        self.assertEqual(refs[0]["type"], "ac:image-url")
+        self.assertEqual(refs[0]["src"], "https://example.com/img.png")
+        self.assertEqual(refs[0]["filename"], "img.png")
+
+
+class TestConvertStorageToMarkdown(unittest.TestCase):
+    def test_headings(self):
+        html = "<h1>Title</h1><h2>Sub</h2>"
+        result = convert_storage_to_markdown(html)
+        self.assertIn("# Title", result)
+        self.assertIn("## Sub", result)
+
+    def test_paragraph(self):
+        html = "<p>Hello world</p>"
+        result = convert_storage_to_markdown(html)
+        self.assertIn("Hello world", result)
+
+    def test_list(self):
+        html = "<ul><li>A</li><li>B</li></ul>"
+        result = convert_storage_to_markdown(html)
+        self.assertIn("- A", result)
+        self.assertIn("- B", result)
+
+    def test_table(self):
+        html = "<table><tr><th>H1</th><th>H2</th></tr><tr><td>A</td><td>B</td></tr></table>"
+        result = convert_storage_to_markdown(html)
+        self.assertIn("H1", result)
+        self.assertIn("H2", result)
+        self.assertIn("A", result)
+        self.assertIn("B", result)
+        # Should contain markdown table separator
+        self.assertIn("---", result)
+        self.assertIn("|", result)
+
+    def test_code_macro(self):
+        html = (
+            '<ac:structured-macro ac:name="code">'
+            '<ac:parameter ac:name="language">python</ac:parameter>'
+            '<ac:plain-text-body>print("hi")</ac:plain-text-body>'
+            '</ac:structured-macro>'
+        )
+        result = convert_storage_to_markdown(html)
+        self.assertIn("```python", result)
+        self.assertIn('print("hi")', result)
+
+    def test_empty_content(self):
+        result = convert_storage_to_markdown("")
+        self.assertEqual(result, "")
+
+
+class TestDiffVersions(unittest.TestCase):
+    def test_no_changes(self):
+        content = "# Intro\n\nSome text here."
+        result = diff_versions(content, content)
+        self.assertFalse(result["has_changes"])
+        self.assertEqual(result["change_ratio"], 0.0)
+        self.assertEqual(result["sections_added"], [])
+        self.assertEqual(result["sections_removed"], [])
+        self.assertEqual(result["sections_modified"], [])
+
+    def test_section_added(self):
+        old = "# Intro\n\nIntro text."
+        new = "# Intro\n\nIntro text.\n\n## New Section\n\nNew content."
+        result = diff_versions(old, new)
+        self.assertTrue(result["has_changes"])
+        self.assertIn("New Section", result["sections_added"])
+
+    def test_section_removed(self):
+        old = "# Intro\n\nIntro text.\n\n## Old\n\nOld content."
+        new = "# Intro\n\nIntro text."
+        result = diff_versions(old, new)
+        self.assertTrue(result["has_changes"])
+        self.assertIn("Old", result["sections_removed"])
+
+
+class TestClassifyWikiChangeImpact(unittest.TestCase):
+    def test_no_changes(self):
+        diff_result = {
+            "has_changes": False,
+            "sections_added": [],
+            "sections_removed": [],
+            "sections_modified": [],
+            "sections_unchanged": ["Intro"],
+            "unified_diff": "",
+            "change_ratio": 0.0,
+        }
+        result = classify_wiki_change_impact(diff_result)
+        self.assertEqual(result["impact_level"], "none")
+
+    def test_sections_removed_is_high(self):
+        diff_result = {
+            "has_changes": True,
+            "sections_added": [],
+            "sections_removed": ["Login Flow"],
+            "sections_modified": [],
+            "sections_unchanged": [],
+            "unified_diff": "some diff",
+            "change_ratio": 0.2,
+        }
+        result = classify_wiki_change_impact(diff_result)
+        self.assertEqual(result["impact_level"], "high")
+
+    def test_only_additions_is_low(self):
+        diff_result = {
+            "has_changes": True,
+            "sections_added": ["New Feature"],
+            "sections_removed": [],
+            "sections_modified": [],
+            "sections_unchanged": ["Intro"],
+            "unified_diff": "some diff",
+            "change_ratio": 0.05,
+        }
+        result = classify_wiki_change_impact(diff_result)
+        self.assertEqual(result["impact_level"], "low")
+
+
+class TestMergeWikiImpacts(unittest.TestCase):
+    def test_wiki_only_impact(self):
+        all_impacts = {}
+        wiki_report = {
+            "page_results": [
+                {
+                    "page_id": "12345",
+                    "title": "Login Spec",
+                    "impact_level": "medium",
+                    "reason": "Sections modified: Login Flow",
+                    "linked_test_cases": ["TC-WIKI-001"],
+                }
+            ]
+        }
+        wiki_only = merge_wiki_impacts(all_impacts, wiki_report)
+        self.assertIn("TC-WIKI-001", wiki_only)
+        self.assertIn("TC-WIKI-001", all_impacts)
+        self.assertEqual(all_impacts["TC-WIKI-001"]["impact_level"], "medium")
+        self.assertEqual(all_impacts["TC-WIKI-001"]["match_type"], "wiki")
+
+    def test_merge_higher_wiki(self):
+        all_impacts = {
+            "TC-001": {
+                "test_case": _make_tc("TC-001"),
+                "changed_files": ["src/auth.ts"],
+                "detection_level": 1,
+                "impact_level": "medium",
+                "reason": "Function body changed",
+            }
+        }
+        wiki_report = {
+            "page_results": [
+                {
+                    "page_id": "12345",
+                    "title": "Login Spec",
+                    "impact_level": "high",
+                    "reason": "Sections removed: Login Flow",
+                    "linked_test_cases": ["TC-001"],
+                }
+            ]
+        }
+        merge_wiki_impacts(all_impacts, wiki_report)
+        self.assertEqual(all_impacts["TC-001"]["impact_level"], "high")
+        self.assertIn("wiki_change", all_impacts["TC-001"])
+
+    def test_merge_lower_wiki(self):
+        all_impacts = {
+            "TC-001": {
+                "test_case": _make_tc("TC-001"),
+                "changed_files": ["src/auth.ts"],
+                "detection_level": 1,
+                "impact_level": "high",
+                "reason": "Signature changed",
+            }
+        }
+        wiki_report = {
+            "page_results": [
+                {
+                    "page_id": "12345",
+                    "title": "Login Spec",
+                    "impact_level": "low",
+                    "reason": "Sections added: New Feature",
+                    "linked_test_cases": ["TC-001"],
+                }
+            ]
+        }
+        merge_wiki_impacts(all_impacts, wiki_report)
+        # Should stay HIGH since code impact was higher
+        self.assertEqual(all_impacts["TC-001"]["impact_level"], "high")
+        # But wiki_change info should still be attached
+        self.assertIn("wiki_change", all_impacts["TC-001"])
 
 
 if __name__ == "__main__":

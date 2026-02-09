@@ -36,4 +36,23 @@ const API = {
     if (!res.ok) throw new Error('Failed to fetch suites');
     return res.json();
   },
+
+  exportExcel(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    const url = '/api/export/excel' + (query ? '?' + query : '');
+    this._triggerDownload(url);
+  },
+
+  exportExcelById(id) {
+    this._triggerDownload(`/api/export/excel/${encodeURIComponent(id)}`);
+  },
+
+  _triggerDownload(url) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  },
 };

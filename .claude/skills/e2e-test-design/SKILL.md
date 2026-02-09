@@ -1,13 +1,13 @@
 ---
-name: codebase-to-e2e-test-cases
-description: "Use after completing a feature, fixing a bug, or merging a PR to generate or update E2E test case documentation. Use when codebase has no structured test specifications, test cases are stale after code changes, or need git-based impact analysis on existing test cases. Use when asked to create QA test plans, build test suites, analyze testable behaviors, or establish requirements-to-test traceability. Output format: Markdown + YAML frontmatter with AAA pattern."
+name: e2e-test-design
+description: "Use after completing a feature, fixing a bug, or merging a PR to generate or update E2E test case documentation. Use when codebase has no structured test specifications, test cases are stale after code changes, or need git-based impact analysis on existing test cases. Use when asked to create QA test plans, build test suites, analyze testable behaviors, or establish requirements-to-test traceability. Use when Confluence wiki specs need to be converted into structured test cases."
 ---
 
-# Codebase to E2E Test Cases
+# E2E Test Case Writing
 
 ## Overview
 
-Read codebase, generate structured E2E test case documentation, maintain them when code changes.
+Generate structured E2E test case documentation from **source code**, **Confluence wiki specs**, or **both combined**. Maintain them when code or wiki specs change.
 
 **Core principle:** Test cases document WHAT the system should do from an end-user perspective, not HOW it's implemented. Every test case must be traceable to source code and verifiable by both humans and AI agents.
 
@@ -21,17 +21,82 @@ Read codebase, generate structured E2E test case documentation, maintain them wh
 
 - New project needs E2E test case documentation
 - Existing codebase has no structured test cases for user workflows
+- Confluence wiki specs describe features that need test cases
 - Code changed and test cases need updating
+- Wiki spec changed and linked test cases need review
 - QA team needs detailed manual test specifications for user journeys
 - Need traceability between requirements and test coverage
 - Onboarding — new team members need to understand user flows and system behavior
 
 **Don't use for:**
 
+- Writing executable Playwright automation tests (use `e2e-test-automation` skill instead)
 - Writing executable unit/integration tests (use test-driven development approach)
 - One-off bug verification (use systematic debugging approach)
 - Performance benchmarking
 - Low-level API or unit test documentation (this skill focuses on E2E user flows)
+
+## Input Modes
+
+| Mode | Input Sources | When to Use |
+|------|--------------|-------------|
+| **Codebase only** | Source code analysis | Standard development workflow |
+| **Wiki only** | Confluence wiki specs | Spec-first teams, no codebase access |
+| **Combined** | Source code + Confluence wiki specs | Full traceability from spec to code to test |
+
+## Integration with e2e-test-automation Skill
+
+These two skills form a complete QA pipeline:
+
+```
+e2e-test-design                        e2e-test-automation
+───────────────                        ───────────────────
+Source code / Wiki specs               Test case .md files
+        ↓                                       ↓
+  Analyze & classify                     Detect & filter
+        ↓                                       ↓
+  Generate .md test cases ──────────→    Generate .spec.ts tests
+        ↓                                       ↓
+  Maintain on code/wiki changes ───→     Maintain on .md changes
+```
+
+**Shared artifacts:**
+
+| Artifact | Owner | Consumer |
+|---|---|---|
+| `test-cases/*.md` | e2e-test-design | e2e-test-automation (reads) |
+| `automation_status` field | Both (e2e-test-automation updates it) | Both |
+| `automation_test_file` field | e2e-test-automation (adds it) | e2e-test-design (reads) |
+| `impact-report.yaml` | e2e-test-design (generates) | e2e-test-automation (reads for targeted maintenance) |
+
+**After generating test cases**, use `e2e-test-automation` to convert them into executable Playwright tests. Set `automation_status: to_be_automated` on test cases that are ready for automation.
+
+## Skill Root Directory
+
+This skill's files (SKILL.md, scripts/, templates/) live in a **skill root directory** (`{SKILL_ROOT}`). The location depends on your platform:
+
+| Platform | Typical Location |
+|---|---|
+| **Claude Code** | `{PROJECT_ROOT}/.claude/skills/e2e-test-design/` |
+| **Cursor / Windsurf** | `{PROJECT_ROOT}/.cursor/skills/e2e-test-design/` or project root |
+| **Codex / Gemini / Other** | Any directory — provide SKILL.md as context to the agent |
+
+Throughout this document, `{SKILL_ROOT}` refers to whichever directory contains this SKILL.md file.
+
+## Output Directory
+
+**CRITICAL:** Test cases are ALWAYS created at the **project root**, NOT inside the skill directory.
+
+```
+{PROJECT_ROOT}/test-cases/          ← All test case files go here
+{SKILL_ROOT}/...                    ← Skill code lives here (DO NOT put test cases here)
+```
+
+All script commands MUST use the absolute path to the project root's `test-cases/` directory:
+- `--test-cases-dir {PROJECT_ROOT}/test-cases/`
+- `--output-dir {PROJECT_ROOT}/test-cases/`
+
+Where `{PROJECT_ROOT}` is the root of the user's project (the primary working directory).
 
 ## Quick Reference
 
@@ -39,19 +104,22 @@ Read codebase, generate structured E2E test case documentation, maintain them wh
 | -------------------------- | ------------------------------------------------------- |
 | **Generate from codebase** | Setup → Analyze → Classify → Prioritize → Generate      |
 | **Update on changes**      | 3-level detection → Impact classify → Update affected   |
-| **Organize**               | `test-cases/{module}/{TC-MODULE-NNN}.md`                |
+| **Organize**               | `{PROJECT_ROOT}/test-cases/{module}/{TC-MODULE-NNN}.md` |
 | **Validate format**        | Check against `test-case-schema.yaml`                   |
 | **Track coverage**         | Maintain `_traceability.yaml`                           |
 | **Track dependencies**     | Maintain `_dependency-graph.yaml`, `_fingerprints.yaml` |
 
 ## Scripts Reference
 
-This skill provides Python scripts for automation. All scripts require Python 3.8+ and PyYAML (installed via venv).
+This skill provides Python scripts for automation. All scripts require Python 3.8+ and dependencies from `requirements.txt` (installed via venv).
 
 | Script                 | Purpose                                                                            | Usage                                                                                               |
 | ---------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `generate_metadata.py` | Generate `_dependency-graph.yaml` and `_fingerprints.yaml` from source code        | `python scripts/generate_metadata.py --source-root src/ --test-cases-dir test-cases/`               |
-| `detect_impact.py`     | Run 3-level impact detection to find affected test cases after code changes        | `python scripts/detect_impact.py --test-cases-dir test-cases/ --git-diff HEAD~1 --source-root src/` |
+| `generate_metadata.py` | Generate `_dependency-graph.yaml` and `_fingerprints.yaml` from source code        | `python scripts/generate_metadata.py --source-root {PROJECT_ROOT}/src/ --test-cases-dir {PROJECT_ROOT}/test-cases/`               |
+| `detect_impact.py`     | Run 3-level impact detection for code + wiki changes                               | `python scripts/detect_impact.py --test-cases-dir {PROJECT_ROOT}/test-cases/ --git-diff HEAD~1 --source-root {PROJECT_ROOT}/src/` |
+| `wiki_fetcher.py`      | Fetch Confluence wiki pages, download images, cache locally                        | `python scripts/wiki_fetcher.py --base-url URL --page-ids 12345 --auth-email E --auth-token T --output-dir {PROJECT_ROOT}/test-cases/`      |
+| `wiki_diff.py`         | Compare cached wiki vs current, detect impacted test cases                         | `python scripts/wiki_diff.py --base-url URL --page-ids 12345 --auth-email E --auth-token T --test-cases-dir {PROJECT_ROOT}/test-cases/`         |
+| `ocr_images.py`        | Run EasyOCR on wiki screenshot images, save text as `.txt` sidecar files           | `python scripts/ocr_images.py --assets-dir {PROJECT_ROOT}/test-cases/_assets/`                      |
 | `tc_utils.py`          | Shared utilities for YAML parsing, hashing, import resolution, function extraction | Imported by other scripts (not run directly)                                                        |
 | `test_tc_scripts.py`   | Unit tests for all scripts to verify correct behavior                              | `python scripts/test_tc_scripts.py`                                                                 |
 
@@ -62,20 +130,45 @@ This skill provides Python scripts for automation. All scripts require Python 3.
 ```dot
 digraph tc_workflow {
     rankdir=TB;
+    configure [label="0. CONFIGURE SOURCES\nChoose input mode", shape=box, style=filled, fillcolor="#f0e6ff"];
     setup [label="1. SETUP\nCheck Python, setup venv", shape=box, style=filled, fillcolor="#ffe6e6"];
-    analyze [label="2. ANALYZE\nRead codebase structure", shape=box, style=filled, fillcolor="#e8f4fd"];
+    analyze [label="2. ANALYZE\nRead codebase + wiki", shape=box, style=filled, fillcolor="#e8f4fd"];
+    fetch_wiki [label="2.5. FETCH WIKI\nDownload pages & images", shape=box, style=filled, fillcolor="#e6f0ff"];
+    ask_ocr [label="2.5b. ASK OCR\nMUST ask user about OCR", shape=diamond, style=filled, fillcolor="#ffcccc"];
     classify [label="3. CLASSIFY\nIdentify E2E flows", shape=box, style=filled, fillcolor="#e8f4fd"];
     prioritize [label="4. PRIORITIZE\nRisk-based ordering", shape=box, style=filled, fillcolor="#e8f4fd"];
     generate [label="5. GENERATE\nWrite E2E test cases", shape=box, style=filled, fillcolor="#ccffcc"];
     review [label="6. REVIEW\nValidate & organize", shape=box, style=filled, fillcolor="#ccffcc"];
     metadata [label="7. GENERATE METADATA\nRun generate_metadata.py", shape=box, style=filled, fillcolor="#fff4cc"];
-    maintain [label="8. MAINTAIN\nUpdate on changes", shape=box, style=filled, fillcolor="#ffffcc"];
+    maintain [label="8. MAINTAIN\nUpdate on code/wiki changes", shape=box, style=filled, fillcolor="#ffffcc"];
 
-    setup -> analyze -> classify -> prioritize -> generate -> review -> metadata;
+    configure -> setup -> analyze;
+    analyze -> fetch_wiki [label="if wiki\nmode"];
+    analyze -> classify [label="if codebase\nonly"];
+    fetch_wiki -> ask_ocr;
+    ask_ocr -> classify;
+    classify -> prioritize -> generate -> review -> metadata;
     metadata -> maintain [label="ongoing"];
-    maintain -> classify [label="code\nchanged"];
+    maintain -> classify [label="code/wiki\nchanged"];
 }
 ```
+
+### Phase 0: CONFIGURE SOURCES — Choose Input Mode
+
+**Goal:** Determine which input sources to use for test case generation.
+
+Ask or determine: **Where do the feature specifications come from?**
+
+| Mode | Sources | Config |
+|------|---------|--------|
+| **Codebase only** | Source code files | Proceed to Phase 1, skip Phase 2.5 |
+| **Wiki only** | Confluence pages | Need: base URL, page IDs, auth credentials. Skip codebase analysis in Phase 2 |
+| **Combined** | Source code + Confluence | Both codebase and wiki credentials needed |
+
+**For wiki modes, you need:**
+- Confluence base URL (e.g., `https://company.atlassian.net`)
+- Page IDs of specification pages
+- Auth email + API token (Atlassian API token, NOT password)
 
 ### Phase 1: SETUP — Environment Setup
 
@@ -132,7 +225,7 @@ sudo dnf install python3 python3-pip
 
 ```bash
 # Navigate to skill directory
-cd /path/to/.claude/skills/codebase-to-e2e-test-cases
+cd {SKILL_ROOT}
 
 # Run setup script
 bash setup_env.sh
@@ -148,7 +241,7 @@ This script:
 
 ```cmd
 # Navigate to skill directory
-cd C:\path\to\.claude\skills\codebase-to-e2e-test-cases
+cd {SKILL_ROOT}
 
 # Create virtual environment
 python -m venv .venv
@@ -213,6 +306,94 @@ All Python scripts MUST run inside this virtual environment.
    - CRUD operations from user perspective (create account, edit profile)
    - Integration workflows (payment processing, email notifications)
    ```
+
+### Phase 2.5: FETCH WIKI CONTENT — Download & Cache Wiki Specs
+
+**Goal:** Fetch Confluence wiki pages, download images, and cache locally for analysis.
+
+**Skip this phase** if input mode is "Codebase only".
+
+```bash
+# Activate venv
+source .venv/bin/activate
+
+# Fetch wiki pages and download images
+# IMPORTANT: --output-dir MUST point to {PROJECT_ROOT}/test-cases/
+python scripts/wiki_fetcher.py \
+  --base-url https://domain.atlassian.net \
+  --page-ids 12345 67890 \
+  --auth-email user@domain.com \
+  --auth-token API_TOKEN \
+  --output-dir {PROJECT_ROOT}/test-cases/
+```
+
+**This creates (all under `{PROJECT_ROOT}/test-cases/`):**
+
+- `{PROJECT_ROOT}/test-cases/_wiki-cache/{page-id}/v{N}.html` — raw storage format (XHTML)
+- `{PROJECT_ROOT}/test-cases/_wiki-cache/{page-id}/v{N}.md` — converted Markdown for readability
+- `{PROJECT_ROOT}/test-cases/_wiki-cache/{page-id}/meta.yaml` — version tracking
+- `{PROJECT_ROOT}/test-cases/_assets/{page-id}/` — downloaded images
+- `{PROJECT_ROOT}/test-cases/_wiki-sources.yaml` — page tracking index
+
+**After fetching:** Read the cached Markdown files to understand the wiki spec content. Use this alongside codebase analysis in Phase 2 to build a complete picture of the feature.
+
+#### MANDATORY GATE: Ask User About OCR Wiki Images
+
+**BLOCKING REQUIREMENT — THIS IS A HARD STOP.**
+
+After wiki images are downloaded, you MUST ask the user and wait for their answer before doing anything else. This is a gate — Phase 3 and all subsequent phases are BLOCKED until the user responds.
+
+**Step 1: Output this question to the user (and NOTHING else):**
+
+> **{N} wiki images have been downloaded. Would you like to run OCR to extract text from screenshots?**
+>
+> OCR reads UI labels, button text, and field values from screenshots. (First run downloads ~500MB for EasyOCR + language models)
+>
+> - **Yes** — Run EasyOCR (languages: en + project-specific). Results saved as `.txt` sidecar files.
+> - **No** — Skip OCR, continue generating test cases from existing spec text. OCR can be run later (Phase 5.6).
+
+**Step 2: STOP. Do NOT output anything else in the same response.**
+
+Your response must END immediately after the question above. Do not add any analysis, classification, test case drafts, or "while waiting" work. The next action you take must be based on the user's answer.
+
+**FORBIDDEN — do NOT do any of these:**
+- ❌ Adding work after the question ("While waiting, I'll start Phase 3...")
+- ❌ Classifying test flows in the same response as the question
+- ❌ Reading more files or screenshots after asking
+- ❌ Starting to write test cases before the user responds
+
+**After user responds YES:**
+
+1. Ensure OCR dependencies are installed:
+   ```bash
+   source .venv/bin/activate
+   pip install -r requirements.txt  # includes easyocr, Pillow
+   ```
+
+2. Run OCR on downloaded images:
+   ```bash
+   # Default languages: en (add project-specific languages as needed)
+   python scripts/ocr_images.py --assets-dir {PROJECT_ROOT}/test-cases/_assets/
+
+   # For a specific page only
+   python scripts/ocr_images.py --assets-dir {PROJECT_ROOT}/test-cases/_assets/ --page-id 12345
+
+   # Custom languages (e.g., Vietnamese + Japanese + English)
+   python scripts/ocr_images.py --assets-dir {PROJECT_ROOT}/test-cases/_assets/ --languages vi ja en ko
+   ```
+
+   **Language compatibility note:** EasyOCR requires Japanese (ja), Korean (ko), Chinese (ch_sim/ch_tra)
+   to run in separate readers with only English. The script handles this automatically — when you pass
+   `--languages vi ja en`, it creates 2 passes: `[vi, en]` and `[ja, en]`, then picks the best result
+   per image.
+
+   **Common language codes:** `en` (English), `vi` (Vietnamese), `ja` (Japanese), `ko` (Korean),
+   `zh` (Chinese Simplified), `fr` (French), `de` (German), `es` (Spanish), `th` (Thai).
+
+3. OCR results are saved as `.txt` sidecar files (e.g., `att123.png` → `att123.png.txt`).
+   TestCase Hub automatically picks these up and shows expandable OCR text under each thumbnail.
+
+**After user responds NO:** Skip OCR and continue to Phase 3. OCR can always be run later as a standalone step (see Phase 5.6).
 
 ### Phase 3: CLASSIFY — Identify E2E Testable Flows
 
@@ -317,6 +498,7 @@ postconditions:
   - Order is created with status "completed"
   - Inventory is decremented
   - Confirmation email is sent
+automation_status: to_be_automated
 ---
 
 ## Description
@@ -391,6 +573,22 @@ This test validates the P0 critical path for revenue generation. Any failure in 
 directly impacts business operations.
 ```
 
+**For wiki-sourced test cases**, also include in frontmatter:
+
+```yaml
+wiki_sources:
+  - page_id: "12345"
+    title: "Feature Spec Page Title"
+    space_key: "PROJ"
+    version: 15
+    url: "https://domain.atlassian.net/wiki/spaces/PROJ/pages/12345"
+    sections: ["Requirements", "User Flow"]
+wiki_images:
+  - path: "_assets/12345/workflow-diagram.png"
+    original_url: "https://domain.atlassian.net/wiki/download/..."
+    description: "Workflow diagram showing the 3-step process"
+```
+
 **Test Case ID Convention:**
 
 ```
@@ -431,28 +629,147 @@ RECOVERY PATHS:
 - Validation errors → user can fix and resubmit
 ```
 
+### Phase 5.5: LINK WIKI IMAGES — Map Screenshots to Test Cases
+
+**Goal:** Link downloaded wiki images (screenshots, diagrams) to the test cases that reference the corresponding wiki sections.
+
+**Skip this phase** if input mode is "Codebase only" or wiki pages have no images.
+
+#### Why This Matters
+
+Wiki spec pages often contain annotated screenshots showing exact UI state for each feature section. Linking these images to test cases provides:
+- Visual reference for QA testers executing the test
+- Baseline screenshots for visual regression testing
+- Traceability from spec visual → test case → actual behavior
+
+#### Step 1: Build Section-to-Image Mapping
+
+Parse the cached wiki HTML to map each section heading to its main screenshot (the first `<ac:image>` element under each heading, before the specification table).
+
+```bash
+# Activate venv
+source .venv/bin/activate
+
+# Use Python to parse HTML and map sections to downloaded images
+python3 -c "
+from bs4 import BeautifulSoup
+import requests, base64
+
+# 1. Get attachment ID→filename mapping from API
+# 2. Parse HTML to find first image per section heading
+# 3. Map: section → downloaded filename (att{ID}.ext)
+"
+```
+
+The mapping identifies which downloaded image file (`_assets/{page-id}/{filename}`) corresponds to which wiki section (e.g., "1.2 Create New Campaign" → `att426066.png`).
+
+#### Step 2: Add `wiki_images` to Test Case Frontmatter
+
+For each test case, identify which wiki section(s) it covers, then add the corresponding images to the `wiki_images` field in YAML frontmatter:
+
+```yaml
+wiki_images:
+  - path: "_assets/{page-id}/{filename}"
+    description: "Screenshot: {section name} - {brief description of what it shows}"
+```
+
+**Mapping rules:**
+- Each test case's `wiki_sources[].sections` field tells you which wiki sections it covers
+- Map those sections to their main screenshot using the section-to-image mapping
+- Include ALL relevant screenshots (main page view + detail views)
+- A test case may reference images from multiple sections
+
+**Example:**
+
+```yaml
+# TC-CAMP-001 covers section "1.2 Create New Campaign"
+wiki_images:
+  - path: "_assets/360682/att426066.png"
+    description: "Screenshot: Create new campaign popup with input fields"
+```
+
+#### Step 3: Include Spec Element Screenshots (Optional)
+
+For detailed test cases, you can also link individual UI element screenshots from the "Specification" sub-sections. These appear after the main screenshot and correspond to specific fields/buttons in the spec table.
+
+```yaml
+wiki_images:
+  - path: "_assets/360682/att426066.png"
+    description: "Screenshot: Full create campaign popup"
+  - path: "_assets/360682/att426084.png"
+    description: "Screenshot: Campaign Name field (textbox, required)"
+  - path: "_assets/360682/att426090.png"
+    description: "Screenshot: Start Date date picker"
+```
+
+**Only include element-level screenshots when they add value** (e.g., complex UI components, unusual interactions). Don't include every single field screenshot.
+
+### Phase 5.6: OCR WIKI IMAGES — Extract Text from Screenshots (Standalone)
+
+**Use this phase** if OCR was skipped during Phase 2.5, or to re-run OCR with different settings (e.g., additional languages, force refresh).
+
+**Prerequisites:** Virtual environment set up (Phase 1), wiki images fetched (Phase 2.5).
+
+**ASK the user before running** if this phase was not already offered in Phase 2.5. Output the question and STOP — do not proceed until the user responds.
+
+```bash
+# Activate venv
+source .venv/bin/activate  # Unix/macOS
+# .venv\Scripts\activate   # Windows
+
+# Install OCR dependencies (first time only)
+pip install -r requirements.txt
+
+# Run OCR (specify languages relevant to your project)
+python scripts/ocr_images.py --assets-dir {PROJECT_ROOT}/test-cases/_assets/ --languages en
+```
+
+**`ocr_images.py` arguments:**
+
+| Argument       | Required | Description                                               |
+| -------------- | -------- | --------------------------------------------------------- |
+| `--assets-dir` | Yes      | Path to `_assets/` directory containing downloaded images |
+| `--page-id`    | No       | Only process images for a specific wiki page ID           |
+| `--languages`  | No       | OCR languages, space-separated (default: `en`). Add project-specific languages as needed (e.g., `vi ja en`). Incompatible languages auto-split into multi-pass. |
+| `--force`      | No       | Re-run OCR even if `.txt` file already exists             |
+| `--gpu`        | No       | Use GPU acceleration if available                         |
+
+**Output:** For each image `att123.png`, creates `att123.png.txt` in the same directory.
+
+**Cross-platform notes:**
+- **macOS:** SSL certificates are auto-fixed at runtime via `certifi`. Setup script also patches certificates.
+- **Windows:** Use `.venv\Scripts\activate` instead of `source .venv/bin/activate`.
+- **Linux:** Works out of the box. GPU acceleration requires CUDA.
+
+**First run note:** EasyOCR downloads language models (~100MB per language group). All dependencies stay in the skill's `.venv/` — no global installation.
+
+**TestCase Hub integration:** The server automatically reads `.txt` sidecar files and injects `ocr_text` into wiki_images data. The UI shows an expandable "OCR" button under each thumbnail.
+
 ### Phase 6: REVIEW — Validate & Organize
 
-**File organization:**
+**File organization (all under `{PROJECT_ROOT}/test-cases/`):**
 
 ```
-test-cases/
-  checkout/
-    TC-CHECKOUT-001-complete-checkout-credit-card.md
-    TC-CHECKOUT-002-checkout-with-paypal.md
-    TC-CHECKOUT-003-checkout-validation-errors.md
-  authentication/
-    TC-LOGIN-001-successful-login.md
-    TC-LOGIN-002-invalid-credentials.md
-    TC-LOGIN-003-password-reset-flow.md
-  profile/
-    TC-PROFILE-001-update-user-info.md
-    TC-PROFILE-002-change-password.md
-  _traceability.yaml
-  _dependency-graph.yaml   # (generated in Phase 7)
-  _fingerprints.yaml       # (generated in Phase 7)
-  _coverage-summary.md
-  _changelog.md            # maintenance audit trail
+{PROJECT_ROOT}/
+  test-cases/                    ← All test case files here (at project root!)
+    checkout/
+      TC-CHECKOUT-001-complete-checkout-credit-card.md
+      TC-CHECKOUT-002-checkout-with-paypal.md
+      TC-CHECKOUT-003-checkout-validation-errors.md
+    authentication/
+      TC-LOGIN-001-successful-login.md
+      TC-LOGIN-002-invalid-credentials.md
+      TC-LOGIN-003-password-reset-flow.md
+    profile/
+      TC-PROFILE-001-update-user-info.md
+      TC-PROFILE-002-change-password.md
+    _traceability.yaml
+    _dependency-graph.yaml       # (generated in Phase 7)
+    _fingerprints.yaml           # (generated in Phase 7)
+    _coverage-summary.md
+    _changelog.md                # maintenance audit trail
+  {SKILL_ROOT}/
+    e2e-test-design/             ← Skill code only (NOT test case output)
 ```
 
 **Validation checklist per test case:**
@@ -470,6 +787,8 @@ test-cases/
 - [ ] `dependencies` listed for transitive detection (if applicable)
 - [ ] Priority is assigned (P0-P3)
 - [ ] Tags are relevant
+- [ ] `automation_status` set (`manual` or `to_be_automated`) — ask user which TCs are ready for automation
+- [ ] `wiki_images` linked for wiki-sourced test cases (Phase 5.5)
 
 **Create traceability file:**
 
@@ -535,10 +854,8 @@ source .venv/bin/activate  # Unix
 
 ```bash
 # From skill root directory
-python scripts/generate_metadata.py --source-root {SOURCE_ROOT} --test-cases-dir test-cases/
-
-# Example
-python scripts/generate_metadata.py --source-root src/ --test-cases-dir test-cases/
+# IMPORTANT: --test-cases-dir MUST point to {PROJECT_ROOT}/test-cases/
+python scripts/generate_metadata.py --source-root {PROJECT_ROOT}/src/ --test-cases-dir {PROJECT_ROOT}/test-cases/
 ```
 
 **Arguments:**
@@ -601,13 +918,13 @@ files:
 #### Step 3: Verify Metadata Files
 
 ```bash
-# Check files were created
-ls -la test-cases/_dependency-graph.yaml
-ls -la test-cases/_fingerprints.yaml
+# Check files were created (use absolute path to project root)
+ls -la {PROJECT_ROOT}/test-cases/_dependency-graph.yaml
+ls -la {PROJECT_ROOT}/test-cases/_fingerprints.yaml
 
 # Verify YAML is valid
-python -c "import yaml; yaml.safe_load(open('test-cases/_dependency-graph.yaml'))"
-python -c "import yaml; yaml.safe_load(open('test-cases/_fingerprints.yaml'))"
+python -c "import yaml; yaml.safe_load(open('{PROJECT_ROOT}/test-cases/_dependency-graph.yaml'))"
+python -c "import yaml; yaml.safe_load(open('{PROJECT_ROOT}/test-cases/_fingerprints.yaml'))"
 ```
 
 **Expected:** No errors, files exist and contain valid YAML.
@@ -624,7 +941,7 @@ Level 2 (Transitive): changed file → files that import it → test cases for t
 Level 3 (Behavioral): compare function signature + body hash → classify severity
 ```
 
-**Quick maintenance flow:**
+**Quick maintenance flow (code changes):**
 
 ```bash
 # 1. Activate venv
@@ -633,16 +950,49 @@ source .venv/bin/activate  # Unix
 # 2. Detect changed files
 git diff --name-only HEAD~1
 
-# 3. Run multi-level detection script
-python scripts/detect_impact.py --test-cases-dir test-cases/ --git-diff HEAD~1 --source-root src/ --output impact-report.yaml
+# 3. Run multi-level detection script (use {PROJECT_ROOT} paths)
+python scripts/detect_impact.py --test-cases-dir {PROJECT_ROOT}/test-cases/ --git-diff HEAD~1 --source-root {PROJECT_ROOT}/src/ --output impact-report.yaml
 
 # 4. Read impact-report.yaml
 # 5. Update test cases ordered by impact (HIGH → MEDIUM → LOW)
 # 6. Create new test cases for new features (include source_functions)
 # 7. Archive obsolete test cases
 # 8. Regenerate metadata
-python scripts/generate_metadata.py --source-root src/ --test-cases-dir test-cases/
+python scripts/generate_metadata.py --source-root {PROJECT_ROOT}/src/ --test-cases-dir {PROJECT_ROOT}/test-cases/
 # 9. Append to changelog
+```
+
+**Wiki change detection flow (when wiki spec changes):**
+
+```bash
+# 1. Activate venv
+source .venv/bin/activate
+
+# 2. Check wiki pages for changes (compares cached vs current)
+python scripts/wiki_diff.py \
+  --base-url https://domain.atlassian.net \
+  --page-ids 12345 67890 \
+  --auth-email user@domain.com \
+  --auth-token API_TOKEN \
+  --test-cases-dir {PROJECT_ROOT}/test-cases/ \
+  --output wiki-impact-report.yaml
+
+# 3. Read wiki-impact-report.yaml — shows which pages changed and linked TCs
+# 4. Update test cases by impact (HIGH → MEDIUM → LOW)
+# 5. Re-fetch updated pages to update cache
+python scripts/wiki_fetcher.py --base-url URL --page-ids 12345 --auth-email E --auth-token T --output-dir {PROJECT_ROOT}/test-cases/
+```
+
+**Combined code + wiki impact detection:**
+
+```bash
+# Run code detection with wiki report merged in
+python scripts/detect_impact.py \
+  --test-cases-dir {PROJECT_ROOT}/test-cases/ \
+  --git-diff HEAD~1 \
+  --source-root {PROJECT_ROOT}/src/ \
+  --wiki-changes wiki-impact-report.yaml \
+  --output combined-impact-report.yaml
 ```
 
 **After every maintenance pass, append to `test-cases/_changelog.md`:**
@@ -681,80 +1031,24 @@ python scripts/generate_metadata.py --source-root src/ --test-cases-dir test-cas
 - `generate_metadata.py` — Regenerate fingerprints and dependency graph after updates
 - `tc_utils.py` — Shared utilities (imported by other scripts)
 
+### Next Step: Generate Automation Tests
+
+After completing test case generation (or maintenance), use the `e2e-test-automation` skill to convert test cases into executable Playwright tests:
+
+1. Set `automation_status: to_be_automated` on test cases ready for automation
+2. Run `e2e-test-automation` — it reads `.md` files and generates `.spec.ts` + POM + fixtures
+3. The automation skill updates `automation_status` to `automated` and adds `automation_test_file` to frontmatter
+
 ## Test Case Format
 
-Each test case is a **Markdown file with YAML frontmatter** using the **AAA (Arrange-Act-Assert) pattern**.
-
-This format is:
+Each test case is a **Markdown file with YAML frontmatter** using the **AAA (Arrange-Act-Assert) pattern** (Arrange → Act → Assert sections in the body).
 
 - Readable by all AI agents (Claude, Codex, Gemini, Copilot)
 - Renderable on GitHub/GitLab/Bitbucket
 - Version-control friendly (clean git diffs)
 - Parseable programmatically via YAML frontmatter parsers
 
-**E2E Test Case Structure (AAA Pattern):**
-
-```markdown
----
-id: TC-MODULE-NNN
-title: "{User journey description}"
-suite: "{module}"
-priority: P0|P1|P2|P3
-tags: [smoke, regression, happy-path]
-preconditions:
-  - "{Precondition 1}"
-  - "{Precondition 2}"
-source_files:
-  - "{file}"
-source_functions:
-  - file: "{file}"
-    function: "{function_name}"
-    signature_hash: "{hash}"
-postconditions:
-  - "{Expected state after test}"
----
-
-## Description
-
-{Brief explanation of what this test validates and why it matters from user perspective}
-
-## Arrange (Preconditions & Test Data)
-
-**Initial State:**
-
-- {State requirement 1}
-- {State requirement 2}
-
-**Test Data:**
-
-- {Data item 1}
-- {Data item 2}
-
-## Act (Test Steps)
-
-1. **{Action verb}** {user action with specific data}
-2. **{Action verb}** {next user action}
-3. **{Verify}** {intermediate check}
-4. **{Action verb}** {final user action}
-
-## Assert (Expected Results)
-
-**Immediate Feedback:**
-
-- [ ] {User-visible outcome 1}
-- [ ] {User-visible outcome 2}
-
-**Final State:**
-
-- [ ] {System state verification 1}
-- [ ] {System state verification 2}
-
-## Notes
-
-{Any additional context, known issues, or dependencies}
-```
-
-See `test-case-template.md` for the full template with all fields.
+See `test-case-template.md` for full template with all fields and examples.
 See `test-case-schema.yaml` for validation schema.
 
 ## Traceability & Metadata Files
@@ -800,16 +1094,16 @@ This skill produces **Markdown + YAML frontmatter** output — the most universa
 - Python scripts use standard CLI arguments — any agent that can run shell commands can use them
 - No proprietary APIs or platform-specific dependencies
 
-**Platform-specific integration notes:**
+**Platform integration notes:**
 
-| Platform                                 | Integration                                                                                                       |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **Claude Code**                          | Load this skill file, then follow the 8-phase workflow. Claude reads/writes test case files directly.             |
-| **OpenAI Codex / ChatGPT**               | Include SKILL.md content in system prompt or as a reference file. Codex reads Markdown natively.                  |
-| **Google Gemini**                        | Provide SKILL.md as context. Gemini parses Markdown + YAML frontmatter without issues.                            |
-| **GitHub Copilot**                       | Place test case files in workspace. Copilot can read them and generate matching executable tests.                 |
-| **Cursor / Windsurf / Other IDE Agents** | Add this skill directory to project context. Follow the 8-phase workflow as documented.                           |
-| **Any LLM Agent**                        | Provide SKILL.md as instructions. The agent reads source code → follows workflow → outputs `.md` test case files. |
+| Platform | Integration |
+| --- | --- |
+| **Claude Code** | Place in `.claude/skills/`. Skill loads automatically or invoke via `/e2e-test-design`. |
+| **Cursor / Windsurf** | Add skill directory to project context or rules. Follow the 8-phase workflow. |
+| **OpenAI Codex / ChatGPT** | Include SKILL.md content in system prompt or as a reference file. |
+| **Google Gemini** | Provide SKILL.md as context. Gemini parses Markdown + YAML frontmatter without issues. |
+| **GitHub Copilot** | Place test case files in workspace. Reference SKILL.md in prompt context. |
+| **Any LLM Agent** | Provide SKILL.md as instructions. The agent reads source code → follows workflow → outputs `.md` test case files. |
 
 **Prompt template for any agent:**
 
@@ -818,39 +1112,14 @@ You are a QA engineer. Follow the instructions in SKILL.md to generate E2E test 
 
 1. Read the codebase in {SOURCE_ROOT}
 2. Follow the 8-phase workflow: SETUP → ANALYZE → CLASSIFY → PRIORITIZE → GENERATE → REVIEW → GENERATE METADATA → MAINTAIN
-3. Output test cases as Markdown files with YAML frontmatter in test-cases/ directory
+3. Output test cases as Markdown files with YAML frontmatter in {PROJECT_ROOT}/test-cases/ directory
 4. Use the AAA pattern (Arrange-Act-Assert) for every test case
 5. Run Python scripts for metadata generation and impact detection
 ```
 
-**Prompt template for converting test cases to executable tests:**
+**Converting test cases to executable Playwright tests:**
 
-```
-Read the test cases in test-cases/ directory.
-Each .md file contains an E2E test case with YAML frontmatter (id, title, suite, priority).
-The test case body uses the AAA pattern (Arrange-Act-Assert).
-Generate executable test code that implements each test case.
-Follow the steps exactly as documented.
-Use the project's existing test framework.
-```
-
-## Coverage Summary Template
-
-After generating test cases, create a `_coverage-summary.md`:
-
-```markdown
-# Test Coverage Summary
-
-| Module    | P0    | P1    | P2    | P3    | Total  | Gaps           |
-| --------- | ----- | ----- | ----- | ----- | ------ | -------------- |
-| Checkout  | 2     | 3     | 2     | 1     | 8      | Refund flow    |
-| Login     | 3     | 2     | 1     | 0     | 6      | MFA enrollment |
-| Profile   | 1     | 2     | 3     | 2     | 8      | None           |
-| **Total** | **6** | **7** | **6** | **3** | **22** |                |
-
-Generated: 2026-02-07
-Last updated: 2026-02-07
-```
+Use the companion `e2e-test-automation` skill to generate `.spec.ts` files from these test cases. It reads the `.md` files, generates POM + fixtures + spec files, and maintains 2-way traceability via `automation_test_file` frontmatter field.
 
 ## Common Mistakes
 

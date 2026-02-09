@@ -8,6 +8,7 @@ const Detail = {
     this._initTagsEditor();
     this._initFormHandlers();
     this._initCopyButton();
+    this._initExportButton();
     this._initPreviewToggles();
   },
 
@@ -41,7 +42,8 @@ const Detail = {
     // Metadata tab
     this._fillMetadataForm(tc);
 
-    // Content tab
+    // Content tab (render wiki images at top, then sections)
+    this._renderWikiImages(tc.wiki_images || []);
     this._fillContentTab(tc);
 
     // Raw tab
@@ -93,6 +95,131 @@ const Detail = {
     sfList.innerHTML = (tc.source_files || [])
       .map((f) => `<div class="source-file">${this._escapeHtml(f)}</div>`)
       .join('');
+
+    // Wiki sources (read-only)
+    this._renderWikiSources(tc.wiki_sources || []);
+  },
+
+  // ─── Wiki Sources ─────────────────────────────────
+
+  _renderWikiSources(sources) {
+    const group = document.getElementById('wikiSourcesGroup');
+    const list = document.getElementById('wikiSourcesList');
+
+    if (!sources.length) {
+      group.style.display = 'none';
+      return;
+    }
+
+    group.style.display = '';
+    list.innerHTML = sources.map((ws) => {
+      const title = this._escapeHtml(ws.title || `Page ${ws.page_id}`);
+      const spaceKey = ws.space_key ? `<span class="wiki-source-space">${this._escapeHtml(ws.space_key)}</span>` : '';
+      const version = ws.version ? `<span class="wiki-source-version">v${ws.version}</span>` : '';
+      const sections = (ws.sections || []).map(s => `<span class="wiki-source-section">${this._escapeHtml(s)}</span>`).join('');
+      const url = ws.url || '';
+      const titleHtml = url
+        ? `<a href="${this._escapeHtml(url)}" target="_blank" rel="noopener" class="wiki-source-link">${title}</a>`
+        : `<span class="wiki-source-title">${title}</span>`;
+
+      return `
+        <div class="wiki-source-card">
+          <div class="wiki-source-header">
+            <svg class="wiki-source-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 19.5A2.5 2.5 0 016.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/>
+            </svg>
+            ${titleHtml}
+            ${spaceKey}
+            ${version}
+          </div>
+          ${sections ? `<div class="wiki-source-sections">${sections}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+  },
+
+  // ─── Wiki Images ──────────────────────────────────
+
+  _renderWikiImages(images) {
+    const group = document.getElementById('wikiImagesGroup');
+    const list = document.getElementById('wikiImagesList');
+
+    if (!images.length) {
+      group.style.display = 'none';
+      return;
+    }
+
+    group.style.display = '';
+    list.innerHTML = images.map((img, idx) => {
+      const imgPath = img.path || '';
+      // Strip _assets/ prefix since /assets/ route already maps to _assets/ directory
+      const cleanPath = imgPath.replace(/^_assets\//, '');
+      const src = imgPath.startsWith('/') ? imgPath : `/assets/${cleanPath}`;
+      const desc = this._escapeHtml(img.description || imgPath.split('/').pop() || 'Image');
+      const hasOcr = img.ocr_text && img.ocr_text.trim();
+
+      return `
+        <div class="wiki-image-card">
+          <div class="wiki-image-thumb" data-src="${this._escapeHtml(src)}" data-caption="${desc}" title="${desc}">
+            <img src="${this._escapeHtml(src)}" alt="${desc}" loading="lazy">
+            <span class="wiki-image-label">${desc}</span>
+          </div>
+          ${hasOcr ? `
+            <button type="button" class="wiki-image-ocr-toggle" data-idx="${idx}">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+              OCR <span class="ocr-toggle-arrow">&#9660;</span>
+            </button>
+            <div class="wiki-image-ocr-text hidden" data-idx="${idx}">
+              <pre>${this._escapeHtml(img.ocr_text)}</pre>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+
+    // Attach lightbox click handlers
+    list.querySelectorAll('.wiki-image-thumb').forEach((thumb) => {
+      thumb.addEventListener('click', () => {
+        this._openLightbox(thumb.dataset.src, thumb.dataset.caption);
+      });
+    });
+
+    // Attach OCR toggle handlers
+    list.querySelectorAll('.wiki-image-ocr-toggle').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = btn.dataset.idx;
+        const textEl = list.querySelector(`.wiki-image-ocr-text[data-idx="${idx}"]`);
+        const isOpen = !textEl.classList.contains('hidden');
+        textEl.classList.toggle('hidden');
+        btn.classList.toggle('active', !isOpen);
+        btn.querySelector('.ocr-toggle-arrow').innerHTML = isOpen ? '&#9660;' : '&#9650;';
+      });
+    });
+  },
+
+  _openLightbox(src, caption) {
+    const lightbox = document.getElementById('lightbox');
+    const img = document.getElementById('lightboxImg');
+    const cap = document.getElementById('lightboxCaption');
+
+    img.src = src;
+    cap.textContent = caption || '';
+    lightbox.classList.remove('hidden');
+
+    // Close handlers
+    const close = () => lightbox.classList.add('hidden');
+    document.getElementById('lightboxClose').onclick = close;
+    document.querySelector('.lightbox-backdrop').onclick = close;
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') { close(); document.removeEventListener('keydown', onKey); }
+    };
+    document.addEventListener('keydown', onKey);
   },
 
   // ─── Tags Editor ───────────────────────────────────
@@ -297,6 +424,15 @@ const Detail = {
         btn.classList.add('copied');
         setTimeout(() => btn.classList.remove('copied'), 1500);
       });
+    });
+  },
+
+  // ─── Export CSV Button ─────────────────────────────
+
+  _initExportButton() {
+    document.getElementById('btnExportExcel').addEventListener('click', () => {
+      if (!this._current) return;
+      API.exportExcelById(this._current.id);
     });
   },
 

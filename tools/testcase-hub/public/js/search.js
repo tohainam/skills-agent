@@ -47,10 +47,12 @@ const Search = {
     // Text search
     if (query) {
       filtered = filtered.filter((tc) => {
+        const wikiTitles = (tc.wiki_sources || []).map(ws => ws.title || '');
         const searchable = [
           tc.id, tc.title, tc._module,
           ...(tc.tags || []),
           ...(tc.preconditions || []),
+          ...wikiTitles,
         ].join(' ').toLowerCase();
         return searchable.includes(query);
       });
