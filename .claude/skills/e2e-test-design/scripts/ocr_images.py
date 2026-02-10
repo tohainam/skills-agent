@@ -119,24 +119,41 @@ def find_images(assets_dir, page_id=None):
 
 
 def ocr_image(reader, image_path):
-    """Run OCR on a single image file. Returns extracted text."""
-    results = reader.readtext(image_path, detail=0, paragraph=True)
-    return '\n'.join(results)
+    """Run OCR on a single image file. Returns (text, avg_confidence).
+
+    Uses detail=1 (default) to get per-region confidence scores.
+    Returns the joined text and average confidence across all detected regions.
+
+    Confidence-based selection is critical for multi-language OCR:
+    Japanese/Chinese characters encode more meaning per character than Latin,
+    so correct CJK text is inherently shorter than garbled Latin transliterations.
+    Using confidence instead of text length picks the correct result.
+    """
+    results = reader.readtext(image_path)  # detail=1: returns [(bbox, text, confidence), ...]
+    if not results:
+        return '', 0.0
+    texts = [r[1] for r in results]
+    confidences = [r[2] for r in results]
+    avg_confidence = sum(confidences) / len(confidences) if confidences else 0.0
+    text = '\n'.join(texts)
+    return text, avg_confidence
 
 
 def ocr_image_multi_pass(readers, image_path):
-    """Run OCR with multiple readers and merge results.
+    """Run OCR with multiple readers, pick result with highest confidence.
 
-    Takes the longest result (most text extracted) from all passes.
-    This works well because an image typically contains text in one
-    dominant language — the matching reader will extract the most.
+    Uses average confidence score instead of text length to select the best
+    result. This correctly handles CJK languages where correct text is shorter
+    than garbled Latin transliterations but has higher confidence.
     """
     best_text = ''
+    best_confidence = 0.0
     for reader in readers:
         try:
-            text = ocr_image(reader, image_path)
-            if len(text) > len(best_text):
+            text, confidence = ocr_image(reader, image_path)
+            if confidence > best_confidence:
                 best_text = text
+                best_confidence = confidence
         except Exception:
             continue
     return best_text
@@ -258,7 +275,7 @@ def main():
             if multi_pass:
                 text = ocr_image_multi_pass(readers, img_path)
             else:
-                text = ocr_image(readers[0], img_path)
+                text, _ = ocr_image(readers[0], img_path)
 
             with open(txt_path, 'w', encoding='utf-8') as f:
                 f.write(text)

@@ -234,12 +234,19 @@ impacted_test_cases:
 Fetches Confluence wiki pages, downloads images, and caches content locally.
 
 ```bash
-# Fetch wiki pages and cache
+# Cloud (email + API token):
 python scripts/wiki_fetcher.py \
   --base-url https://domain.atlassian.net \
   --page-ids 12345 67890 \
   --auth-email user@domain.com \
   --auth-token API_TOKEN \
+  --output-dir test-cases/
+
+# Data Center / Server (Personal Access Token):
+python scripts/wiki_fetcher.py \
+  --base-url https://confluence.company.com \
+  --page-ids 12345 67890 \
+  --auth-pat YOUR_PERSONAL_ACCESS_TOKEN \
   --output-dir test-cases/
 
 # Skip image downloads
@@ -265,12 +272,20 @@ python scripts/wiki_fetcher.py \
 Compares cached wiki versions vs current, detects impacted test cases.
 
 ```bash
-# Check for wiki changes
+# Cloud (email + API token):
 python scripts/wiki_diff.py \
   --base-url https://domain.atlassian.net \
   --page-ids 12345 \
   --auth-email user@domain.com \
   --auth-token API_TOKEN \
+  --test-cases-dir test-cases/ \
+  --output wiki-impact-report.yaml
+
+# Data Center / Server (Personal Access Token):
+python scripts/wiki_diff.py \
+  --base-url https://confluence.company.com \
+  --page-ids 12345 \
+  --auth-pat YOUR_PERSONAL_ACCESS_TOKEN \
   --test-cases-dir test-cases/ \
   --output wiki-impact-report.yaml
 ```

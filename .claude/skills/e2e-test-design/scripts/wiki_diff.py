@@ -6,12 +6,20 @@ computes structured diffs, and classifies change impact on linked test cases.
 
 Requires: requests>=2.31.0, beautifulsoup4>=4.12.0, PyYAML>=6.0
 
-Usage:
+Usage (Cloud — email + API token):
     python scripts/wiki_diff.py \
       --base-url https://domain.atlassian.net \
       --page-ids 12345 \
       --auth-email user@domain.com \
       --auth-token API_TOKEN \
+      --test-cases-dir test-cases/ \
+      --output wiki-impact-report.yaml
+
+Usage (Data Center/Server — Personal Access Token):
+    python scripts/wiki_diff.py \
+      --base-url https://confluence.company.com \
+      --page-ids 12345 \
+      --auth-pat YOUR_PERSONAL_ACCESS_TOKEN \
       --test-cases-dir test-cases/ \
       --output wiki-impact-report.yaml
 """
@@ -34,6 +42,7 @@ from wiki_fetcher import (
     convert_storage_to_markdown,
     fetch_page,
     make_auth_header,
+    make_pat_header,
 )
 
 
@@ -415,15 +424,23 @@ def main():
         required=True,
         help="Confluence page IDs to check for changes",
     )
-    parser.add_argument(
+
+    # Auth options: PAT (Data Center/Server) or email+token (Cloud)
+    auth_group = parser.add_mutually_exclusive_group(required=True)
+    auth_group.add_argument(
+        "--auth-pat",
+        default=None,
+        help="Personal Access Token for Confluence Data Center/Server",
+    )
+    auth_group.add_argument(
         "--auth-email",
-        required=True,
-        help="Atlassian account email",
+        default=None,
+        help="Atlassian account email for Cloud authentication (requires --auth-token)",
     )
     parser.add_argument(
         "--auth-token",
-        required=True,
-        help="Atlassian API token",
+        default=None,
+        help="Atlassian API token (required with --auth-email)",
     )
     parser.add_argument(
         "--test-cases-dir",
@@ -438,7 +455,13 @@ def main():
 
     args = parser.parse_args()
 
-    headers = make_auth_header(args.auth_email, args.auth_token)
+    # Build auth headers
+    if args.auth_pat:
+        headers = make_pat_header(args.auth_pat)
+    else:
+        if not args.auth_token:
+            parser.error("--auth-token is required when using --auth-email")
+        headers = make_auth_header(args.auth_email, args.auth_token)
     headers["Accept"] = "application/json"
 
     cache_dir = os.path.join(args.test_cases_dir, "_wiki-cache")

@@ -37,8 +37,9 @@ from detect_impact import (
 )
 
 from tc_utils import parse_wiki_sources, find_test_cases_by_wiki_page
-from wiki_fetcher import make_auth_header, extract_image_refs, convert_storage_to_markdown
+from wiki_fetcher import make_auth_header, make_pat_header, extract_image_refs, convert_storage_to_markdown
 from wiki_diff import diff_versions, classify_wiki_change_impact
+from ocr_images import ocr_image, ocr_image_multi_pass, split_language_groups
 
 
 # ─────────────────────────────────────────────────
@@ -651,6 +652,18 @@ class TestMakeAuthHeader(unittest.TestCase):
         self.assertEqual(decoded, f"user@example.com:{token}")
 
 
+class TestMakePATHeader(unittest.TestCase):
+    def test_bearer_format(self):
+        header = make_pat_header("my-personal-access-token")
+        self.assertIn("Authorization", header)
+        self.assertEqual(header["Authorization"], "Bearer my-personal-access-token")
+
+    def test_token_with_special_chars(self):
+        token = "NjY0NTM5MTkzNjU3Okj+XGkLD6R7HGn/abc="
+        header = make_pat_header(token)
+        self.assertEqual(header["Authorization"], f"Bearer {token}")
+
+
 class TestExtractImageRefs(unittest.TestCase):
     def test_ac_image_attachment(self):
         html = '<ac:image><ri:attachment ri:filename="diagram.png"/></ac:image>'
@@ -858,6 +871,88 @@ class TestMergeWikiImpacts(unittest.TestCase):
         self.assertEqual(all_impacts["TC-001"]["impact_level"], "high")
         # But wiki_change info should still be attached
         self.assertIn("wiki_change", all_impacts["TC-001"])
+
+
+# ─────────────────────────────────────────────────
+# OCR tests (with mock EasyOCR reader)
+# ─────────────────────────────────────────────────
+
+
+class _MockReader:
+    """Mock EasyOCR reader that returns controlled results."""
+
+    def __init__(self, results):
+        """results: list of (bbox, text, confidence) tuples."""
+        self._results = results
+
+    def readtext(self, image_path):
+        return self._results
+
+
+class TestOcrImageReturnsConfidence(unittest.TestCase):
+    def test_returns_tuple(self):
+        reader = _MockReader([
+            ([0, 0, 100, 20], "Hello World", 0.95),
+            ([0, 20, 100, 40], "Second line", 0.85),
+        ])
+        text, confidence = ocr_image(reader, "fake.png")
+        self.assertIsInstance(text, str)
+        self.assertIsInstance(confidence, float)
+        self.assertIn("Hello World", text)
+        self.assertIn("Second line", text)
+        self.assertAlmostEqual(confidence, 0.90, places=2)
+
+    def test_empty_results(self):
+        reader = _MockReader([])
+        text, confidence = ocr_image(reader, "fake.png")
+        self.assertEqual(text, "")
+        self.assertEqual(confidence, 0.0)
+
+
+class TestOcrMultiPassPicksHighestConfidence(unittest.TestCase):
+    def test_picks_higher_confidence_not_longer_text(self):
+        """Simulates the Japanese OCR bug: short correct text (high confidence)
+        vs long garbage text (low confidence). Should pick high confidence."""
+        # Reader 1: English reader produces long garbage from Japanese image
+        garbage_reader = _MockReader([
+            ([0, 0, 100, 20], "RoitRkoprstfco", 0.15),
+            ([0, 20, 100, 40], "Jz7ti2iAbcDefGhij", 0.12),
+            ([0, 40, 100, 60], "XyZqWerTyUiOp", 0.10),
+        ])
+        # Reader 2: Japanese reader produces correct but shorter text
+        correct_reader = _MockReader([
+            ([0, 0, 100, 20], "日本語テスト", 0.92),
+            ([0, 20, 100, 40], "正しいテキスト", 0.88),
+        ])
+        result = ocr_image_multi_pass([garbage_reader, correct_reader], "fake.png")
+        # Should pick the Japanese text (higher confidence), not the longer garbage
+        self.assertIn("日本語テスト", result)
+        self.assertNotIn("RoitRkoprstfco", result)
+
+    def test_all_readers_fail_returns_empty(self):
+        class _FailReader:
+            def readtext(self, path):
+                raise RuntimeError("OCR failed")
+
+        result = ocr_image_multi_pass([_FailReader(), _FailReader()], "fake.png")
+        self.assertEqual(result, "")
+
+
+class TestSplitLanguageGroups(unittest.TestCase):
+    def test_latin_only(self):
+        groups = split_language_groups(["en", "vi", "fr"])
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0], ["en", "vi", "fr"])
+
+    def test_cjk_split(self):
+        groups = split_language_groups(["en", "vi", "ja"])
+        self.assertEqual(len(groups), 2)
+        self.assertIn(["en", "vi"], groups)
+        self.assertIn(["ja", "en"], groups)
+
+    def test_multiple_cjk(self):
+        groups = split_language_groups(["en", "ja", "ko"])
+        self.assertEqual(len(groups), 3)  # [en], [ja, en], [ko, en]
 
 
 if __name__ == "__main__":

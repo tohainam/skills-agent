@@ -16,6 +16,7 @@ suite: "{module-name}" # Logical grouping: authentication, checkout, profile
 priority: "{priority}" # P0 (critical) | P1 (high) | P2 (medium) | P3 (low)
 
 # === RECOMMENDED FIELDS ===
+test_type: "{test_type}" # happy_path | negative | edge_case | boundary | security | accessibility | destructive | state_transition | recovery | performance
 tags: [smoke, regression, happy-path] # Filterable labels
 preconditions: # State that MUST exist before test runs (Arrange)
   - "Condition 1"
@@ -125,6 +126,7 @@ id: TC-{MODULE}-{NNN}
 title: "{title}"
 suite: "{suite}"
 priority: "{priority}"
+test_type: "{test_type}"
 tags: [{tags}]
 preconditions:
   - "{precondition}"

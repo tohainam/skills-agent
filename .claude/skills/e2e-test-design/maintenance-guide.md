@@ -603,11 +603,19 @@ Use this workflow when Confluence wiki specs have been updated and you need to c
 
 ```
 1. Run wiki_diff.py to detect changes:
+   # Cloud (email + API token):
    python scripts/wiki_diff.py \
      --base-url https://domain.atlassian.net \
      --page-ids 12345 67890 \
      --auth-email user@domain.com \
      --auth-token API_TOKEN \
+     --test-cases-dir test-cases/ \
+     --output wiki-impact-report.yaml
+   # Data Center / Server (PAT):
+   python scripts/wiki_diff.py \
+     --base-url https://confluence.company.com \
+     --page-ids 12345 67890 \
+     --auth-pat YOUR_PAT \
      --test-cases-dir test-cases/ \
      --output wiki-impact-report.yaml
 

@@ -53,6 +53,21 @@ properties:
       - P3
     description: "P0=critical, P1=high, P2=medium, P3=low"
 
+  test_type:
+    type: string
+    enum:
+      - happy_path
+      - negative
+      - edge_case
+      - boundary
+      - security
+      - accessibility
+      - destructive
+      - state_transition
+      - recovery
+      - performance
+    description: "Category of test scenario. Used to ensure comprehensive coverage across different test types per user flow."
+
   severity:
     type: string
     enum:

@@ -168,7 +168,9 @@ Ask or determine: **Where do the feature specifications come from?**
 **For wiki modes, you need:**
 - Confluence base URL (e.g., `https://company.atlassian.net`)
 - Page IDs of specification pages
-- Auth email + API token (Atlassian API token, NOT password)
+- Authentication (one of):
+  - **Cloud:** Auth email + API token (Atlassian API token, NOT password)
+  - **Data Center / Server:** Personal Access Token (PAT)
 
 ### Phase 1: SETUP — Environment Setup
 
@@ -319,11 +321,20 @@ source .venv/bin/activate
 
 # Fetch wiki pages and download images
 # IMPORTANT: --output-dir MUST point to {PROJECT_ROOT}/test-cases/
+
+# Cloud (email + API token):
 python scripts/wiki_fetcher.py \
   --base-url https://domain.atlassian.net \
   --page-ids 12345 67890 \
   --auth-email user@domain.com \
   --auth-token API_TOKEN \
+  --output-dir {PROJECT_ROOT}/test-cases/
+
+# Data Center / Server (Personal Access Token):
+python scripts/wiki_fetcher.py \
+  --base-url https://confluence.company.com \
+  --page-ids 12345 67890 \
+  --auth-pat YOUR_PERSONAL_ACCESS_TOKEN \
   --output-dir {PROJECT_ROOT}/test-cases/
 ```
 
@@ -384,8 +395,9 @@ Your response must END immediately after the question above. Do not add any anal
 
    **Language compatibility note:** EasyOCR requires Japanese (ja), Korean (ko), Chinese (ch_sim/ch_tra)
    to run in separate readers with only English. The script handles this automatically — when you pass
-   `--languages vi ja en`, it creates 2 passes: `[vi, en]` and `[ja, en]`, then picks the best result
-   per image.
+   `--languages vi ja en`, it creates 2 passes: `[vi, en]` and `[ja, en]`, then picks the highest-confidence
+   result per image (using EasyOCR's per-region confidence scores). This correctly handles CJK languages
+   where correct text is shorter than garbled Latin transliterations but has higher confidence.
 
    **Common language codes:** `en` (English), `vi` (Vietnamese), `ja` (Japanese), `ko` (Korean),
    `zh` (Chinese Simplified), `fr` (French), `de` (German), `es` (Spanish), `th` (Thai).
@@ -603,31 +615,99 @@ Examples:
   TC-PROFILE-005   (profile management flow #5)
 ```
 
-**Generating from source code:**
+**Generating from source code — Test Scenario Matrix:**
 
-For each user flow, generate test cases covering:
+For each user flow, generate test cases across ALL applicable categories. Set the `test_type` field in frontmatter to categorize each test case.
+
+| Category | `test_type` | What to Test | Min per Flow | Example |
+|---|---|---|---|---|
+| **Happy Path** | `happy_path` | Normal input, expected success, complete workflow | 1-2 TCs | User logs in with valid credentials → dashboard |
+| **Negative / Error Path** | `negative` | Invalid input, unauthorized access, missing data | 2-3 TCs | Login with SQL injection `' OR 1=1 --` in email field → error message, no auth bypass |
+| **Boundary Values** | `boundary` | Min/max input length, empty input, exact limits | 2-3 TCs | Form field with exactly max-length characters (e.g., 255 chars) → accepted; 256 chars → rejected |
+| **Edge Cases** | `edge_case` | Concurrent ops, timeouts, unusual but valid input | 1-2 TCs | Unicode emoji in username field → handled correctly |
+| **Security** | `security` | XSS, injection, auth bypass, CSRF, privilege escalation | 1-2 TCs | Access admin endpoint `/admin/users` without authentication → 401/403 redirect |
+| **State Transitions** | `state_transition` | Invalid state changes, out-of-order actions | 1-2 TCs | Try to checkout with empty cart → error; try to pay before selecting shipping → blocked |
+| **Recovery** | `recovery` | Error correction, retry after failure, session restore | 1-2 TCs | Payment fails → user retries with different card → success |
+| **Destructive** | `destructive` | Double-submit, back-button after submit, tab close during process | 1-2 TCs | Double-click "Place Order" rapidly → only 1 order created, no duplicate charge |
+| **Accessibility** | `accessibility` | Keyboard-only navigation, screen reader, focus management | 1 TC (P2) | Complete checkout using only keyboard (Tab, Enter, Space) → all steps accessible |
+
+**Coverage Rule:** Each P0/P1 user flow MUST have at least:
+- 1 happy path test case
+- 1 negative test case
+- 1 boundary test case
+- 1 security test case (for auth/payment/data entry flows)
+
+**Concrete examples per category:**
 
 ```
-HAPPY PATH:
+HAPPY PATH (test_type: happy_path):
 - Normal user input → expected success outcome
 - Complete workflow from start to finish
 
-ERROR PATHS:
-- Invalid input → user-visible error message
+NEGATIVE / ERROR PATH (test_type: negative):
+- Invalid input → user-visible error message (e.g., email without @)
 - Missing required fields → validation feedback
 - Unauthorized access → redirect to login
+- SQL injection payload in input fields → safely rejected
+- XSS payload `<script>alert(1)</script>` in text fields → escaped/rejected
 
-EDGE CASES:
-- Empty input, boundary values
-- Network failures → retry mechanisms
-- Session timeouts → re-authentication
-- Concurrent operations (e.g., double-click submit)
+BOUNDARY VALUES (test_type: boundary):
+- Empty input → appropriate error message
+- Single character input → accepted or rejected per spec
+- Exactly max-length input (e.g., 255 chars) → accepted
+- Max-length + 1 input → rejected with clear message
+- Zero quantity in cart → handled gracefully
+- Maximum quantity (e.g., 9999) → accepted or capped
 
-RECOVERY PATHS:
-- User can correct errors and retry
-- Failed payments → user can try different card
-- Validation errors → user can fix and resubmit
+EDGE CASES (test_type: edge_case):
+- Unicode/emoji in input fields → handled correctly
+- Very long single word (no spaces, 1000+ chars) → handled
+- Network timeout during form submission → appropriate error
+- Session timeout mid-workflow → re-authentication prompt
+- Browser back button during multi-step process → state preserved
+
+SECURITY (test_type: security):
+- Access protected endpoint without authentication → 401/redirect
+- Access another user's data with modified URL/ID → 403
+- CSRF token missing or invalid → request rejected
+- API rate limiting → 429 after threshold
+- File upload with executable extension → rejected
+
+STATE TRANSITIONS (test_type: state_transition):
+- Submit form when already submitted → prevented
+- Navigate to step 3 without completing step 1 → redirected
+- Cancel mid-process → state cleaned up properly
+- Order status: try to ship already-delivered order → blocked
+
+RECOVERY (test_type: recovery):
+- User corrects validation errors and resubmits → success
+- Failed payment → user tries different card → success
+- Network error → user retries → previous input preserved
+- Session restored after browser crash → state recovered
+
+DESTRUCTIVE (test_type: destructive):
+- Double-click submit button rapidly → single action only
+- Browser back after successful payment → no re-charge
+- Close tab during file upload → no corrupted data
+- Refresh page during checkout → cart preserved
+- Multiple tabs: complete action in tab A, try same in tab B → handled
+
+ACCESSIBILITY (test_type: accessibility):
+- Complete flow using keyboard only (Tab, Enter, Space)
+- Screen reader announces form errors and success states
+- Focus moves logically through form fields
+- Color is not the only indicator of state (errors, success)
 ```
+
+**Coverage Adequacy Checklist:**
+
+Before completing Phase 5, validate:
+- [ ] Every P0 flow has >= 3 test types (happy + negative + boundary at minimum)
+- [ ] Every P1 flow has >= 2 test types (happy + negative at minimum)
+- [ ] Security test cases exist for all auth/payment/data entry flows
+- [ ] At least 1 destructive test per P0 flow
+- [ ] Total negative:happy ratio is at least 1:1 (equal or more negative than happy path TCs)
+- [ ] `test_type` field is set in every test case's frontmatter
 
 ### Phase 5.5: LINK WIKI IMAGES — Map Screenshots to Test Cases
 
@@ -969,6 +1049,7 @@ python scripts/generate_metadata.py --source-root {PROJECT_ROOT}/src/ --test-cas
 source .venv/bin/activate
 
 # 2. Check wiki pages for changes (compares cached vs current)
+# Cloud:
 python scripts/wiki_diff.py \
   --base-url https://domain.atlassian.net \
   --page-ids 12345 67890 \
@@ -977,10 +1058,19 @@ python scripts/wiki_diff.py \
   --test-cases-dir {PROJECT_ROOT}/test-cases/ \
   --output wiki-impact-report.yaml
 
+# Data Center / Server (use --auth-pat instead):
+python scripts/wiki_diff.py \
+  --base-url https://confluence.company.com \
+  --page-ids 12345 67890 \
+  --auth-pat YOUR_PAT \
+  --test-cases-dir {PROJECT_ROOT}/test-cases/ \
+  --output wiki-impact-report.yaml
+
 # 3. Read wiki-impact-report.yaml — shows which pages changed and linked TCs
 # 4. Update test cases by impact (HIGH → MEDIUM → LOW)
 # 5. Re-fetch updated pages to update cache
 python scripts/wiki_fetcher.py --base-url URL --page-ids 12345 --auth-email E --auth-token T --output-dir {PROJECT_ROOT}/test-cases/
+# Or with PAT: --auth-pat YOUR_PAT instead of --auth-email/--auth-token
 ```
 
 **Combined code + wiki impact detection:**
